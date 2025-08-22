@@ -1,0 +1,2845 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 수학 학습 서비스 - 최종 통합 버전 (Single File)</title>
+    
+    <!-- 외부 CDN 라이브러리 (유지) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- [원본 CSS 통합 시작] -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        :root {
+            --primary-color: #4A90E2; --secondary-color: #50E3C2; --background-color: #F4F7FC;
+            --card-bg-color: #FFFFFF; --text-color: #333; --gray-text-color: #777;
+            --border-color: #E0E0E0; --red-color: #D0021B; --green-color: #7ED321;
+        }
+        body { font-family: 'Noto Sans KR', sans-serif; margin: 0; background-color: var(--background-color); color: var(--text-color); display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 240px; background-color: var(--card-bg-color); padding: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.05); display: flex; flex-direction: column; z-index: 10; }
+        .sidebar .logo { font-size: 24px; font-weight: 700; color: var(--primary-color); text-align: center; margin-bottom: 40px; }
+        .sidebar nav { flex-grow: 1; }
+        .sidebar nav a { display: block; color: var(--text-color); text-decoration: none; padding: 15px 20px; margin-bottom: 10px; border-radius: 8px; font-weight: 500; transition: all 0.3s; }
+        .sidebar nav a.active { background-color: var(--primary-color); color: white; }
+        .sidebar nav a:hover:not(.active) { background-color: var(--background-color); }
+        .main-content { flex-grow: 1; padding: 30px; overflow-y: auto; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        h2 { color: var(--primary-color); border-bottom: 2px solid var(--border-color); padding-bottom: 15px; margin-bottom: 25px; }
+        h3 { color: var(--primary-color); margin-bottom: 15px; }
+        .card { background-color: var(--card-bg-color); border-radius: 12px; padding: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 25px; }
+        .btn { padding: 12px 24px; font-size: 16px; border-radius: 8px; border: none; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-secondary { background-color: var(--gray-text-color); color: white; }
+        
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 15px; margin-top: 20px; }
+        .options-grid button { padding: 20px; font-size: 1.1em; text-align: left; line-height: 1.5; border: 2px solid var(--border-color); border-radius: 10px; background: transparent; cursor: pointer; transition: all 0.2s ease; }
+        
+        #loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        #loading-overlay .loader-content { color: white; text-align: center; font-size: 1.2em; }
+        
+        .tabs { display: flex; border-bottom: 2px solid var(--border-color); margin-bottom: 25px; }
+        .tab-button { padding: 15px 25px; cursor: pointer; background: transparent; border: none; font-size: 16px; }
+        .tab-button.active { color: var(--primary-color); border-bottom: 3px solid var(--primary-color); font-weight: 700; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .data-table th, .data-table td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .data-table th { background-color: var(--background-color); }
+
+        .grade-select { text-align: center; padding: 50px 20px; }
+        .grade-select h2 { font-size: 2.5rem; margin-bottom: 30px; color: var(--primary-color); }
+        .grade-buttons { display: flex; justify-content: center; gap: 20px; margin-top: 30px; }
+        .grade-btn { background: var(--primary-color); color: white; border: none; padding: 15px 40px; border-radius: 12px; cursor: pointer; font-size: 1.5rem; font-weight: bold; transition: all 0.3s ease; }
+        .grade-btn:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+
+        .dashboard-grid { 
+            display: flex; 
+            flex-direction: row;
+            flex-wrap: wrap; 
+            gap: 20px; 
+            margin-bottom: 30px;
+        }
+        .dashboard-grid .card {
+            flex: 1 1 0;
+            min-width: 300px;
+        }
+
+        .dashboard-info-row {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: stretch;
+            margin-bottom: 30px;
+        }
+
+        .dashboard-info-card {
+            flex: 1 1 0;
+            min-width: 240px;
+        }
+
+        .score-display { font-size: 2.5rem; font-weight: bold; color: var(--secondary-color); text-align: center; margin: 20px 0; }
+        .recommendation-list { list-style: none; }
+        .recommendation-list li { padding: 10px 0; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: color 0.3s ease; }
+        .recommendation-list li:hover { color: var(--primary-color); }
+        .weakness-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        .weakness-item { background: var(--red-color); color: white; padding: 15px; border-radius: 10px; text-align: center; cursor: pointer; transition: all 0.3s ease; }
+        .weakness-item:hover { transform: scale(1.05); }
+
+        .problem-container { background: var(--card-bg-color); border-radius: 12px; padding: 30px; margin: 20px 0; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .problem-text { font-size: 1.2rem; margin-bottom: 20px; line-height: 1.6; white-space: pre-wrap; } /* [MOD] white-space: pre-wrap 추가 */
+        .progress-bar { width: 100%; height: 10px; background: var(--border-color); border-radius: 5px; overflow: hidden; margin: 20px 0; }
+        .progress-fill { height: 100%; background: var(--primary-color); transition: width 0.3s ease; }
+        .timer { text-align: center; font-size: 1.5rem; font-weight: bold; color: var(--text-color); margin: 20px 0; }
+        .action-buttons { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+
+        .form-group { margin-bottom: 20px; }
+        
+        .hidden { display: none; }
+        .quiz-type { text-align: center; margin-bottom: 20px; }
+        .quiz-type h3 { 
+            color: #495057; 
+            background: linear-gradient(135deg, #ffeaa7, #fdcb6e); 
+            padding: 10px 20px; 
+            border-radius: 20px; 
+            display: inline-block; 
+        }
+        .checklist-item { 
+            display: flex; 
+            align-items: center; 
+            padding: 10px; 
+            margin: 5px 0; 
+            border-radius: 5px; 
+        }
+        .checklist-item.correct { background: #d4edda; }
+        .checklist-item.incorrect { background: #f8d7da; }
+        .checklist-item.checked { background: #d1ecf1; }
+        .checklist-item.unchecked { background: #fff3cd; }
+        .result-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 10px; 
+            margin: 5px 0; 
+            border-radius: 5px; 
+        }
+        .result-item.correct { background: #d4edda; }
+        .result-item.incorrect { background: #f8d7da; }
+        .result-summary { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--text-color); }
+        .form-group select, .form-group input { width: 100%; padding: 12px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem; transition: border-color 0.3s ease; }
+        .form-group select:focus, .form-group input:focus { outline: none; border-color: var(--primary-color); }
+
+        .chart-container { position: relative; height: 400px; margin: 20px 0; }
+        .tag-cloud { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; padding: 10px; justify-content: center; align-items: center; min-height: 100px; }
+        .tag { background: var(--primary-color); color: white; padding: 8px 16px; border-radius: 20px; cursor: pointer; transition: all 0.3s ease; font-size: 0.9rem; }
+        .tag:hover { transform: scale(1.1); }
+
+        .history-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .history-table th, .history-table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        .history-table th { background: var(--background-color); font-weight: 600; color: var(--text-color); }
+
+        .wrong-answer-card { background: var(--card-bg-color); border-radius: 10px; padding: 20px; margin: 15px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border-left: 4px solid var(--red-color); }
+        .wrong-answer-card h4 { color: var(--text-color); margin-bottom: 10px; }
+        .wrong-answer-card p { margin: 8px 0; line-height: 1.5; }
+
+        .loading { text-align: center; padding: 50px; font-size: 1.2rem; color: var(--text-color); }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary-color); border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; }
+            .main-content { padding: 15px; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .options-grid { grid-template-columns: 1fr; }
+            .grade-buttons { flex-direction: column; }
+            
+            .dashboard-info-row {
+                flex-direction: column;
+            }
+            
+            .dashboard-info-card {
+                min-width: auto;
+            }
+        }
+
+        .settings-icon { position: fixed; bottom: 20px; left: 20px; width: 50px; height: 50px; background-color: var(--primary-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: all 0.3s ease; z-index: 1000; }
+        .settings-icon:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+        .settings-icon svg { width: 24px; height: 24px; fill: white; }
+        .settings-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; }
+        .settings-modal.active { display: flex; }
+        .settings-content { background-color: var(--card-bg-color); border-radius: 12px; padding: 30px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid var(--border-color); }
+        .settings-header h3 { margin: 0; color: var(--primary-color); font-size: 1.5rem; }
+        .close-settings { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--gray-text-color); padding: 5px; }
+        .close-settings:hover { color: var(--text-color); }
+        .settings-section { margin-bottom: 25px; }
+        .settings-section h4 { color: var(--text-color); margin-bottom: 15px; font-size: 1.1rem; }
+        .reset-button { background-color: var(--red-color); color: white; padding: 15px 25px; border: none; border-radius: 8px; font-size: 1rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease; width: 100%; }
+        .reset-button:hover { background-color: #b91c1c; transform: translateY(-2px); }
+        .api-key-section { background-color: var(--background-color); padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .api-key-input { width: 100%; padding: 12px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem; margin-bottom: 10px; }
+        .api-key-input:focus { outline: none; border-color: var(--primary-color); }
+
+        #problem-image { max-width: 100%; height: auto; border-radius: 12px; margin: 20px auto; display: block; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        #subjective-answer-input { width: 100%; max-width: 300px; margin: 20px auto; display: block; padding: 12px; border: 2px solid var(--border-color); border-radius: 8px; font-size: 1.1em; text-align: center; }
+        .objective-option-btn { padding: 15px; font-size: 1.1em; text-align: center; border: 2px solid var(--border-color); border-radius: 10px; background: transparent; cursor: pointer; transition: all 0.2s ease; width: 100%; }
+        .objective-option-btn.selected { border-color: var(--primary-color); background-color: #eef5ff; }
+        .objective-options-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-top: 20px; max-width: 600px; margin-left: auto; margin-right: auto; }
+        .achievement-popup { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: var(--green-color); color: white; padding: 15px 30px; border-radius: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 9999; font-size: 1.1em; animation: fadeInDown 0.5s, fadeOutUp 0.5s 2.5s; }
+        .achievement-popup.incorrect { background: var(--red-color); }
+        @keyframes fadeInDown { from { opacity: 0; transform: translate(-50%, -20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        @keyframes fadeOutUp { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -20px); } }
+
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; text-align: center; }
+        .stat-item { background-color: var(--background-color); padding: 20px; border-radius: 10px; }
+        .stat-item h4 { margin: 0 0 10px; color: var(--primary-color); }
+        .stat-item p { font-size: 1.8em; font-weight: 700; margin: 0; color: var(--text-color); }
+        #activity-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 20px; }
+        .calendar-day { width: 30px; height: 30px; background-color: #ebedf0; border-radius: 4px; }
+        .calendar-day[data-level='1'] { background-color: #9be9a8; }
+        .calendar-day[data-level='2'] { background-color: #40c463; }
+        .calendar-day[data-level='3'] { background-color: #30a14e; }
+        .calendar-day[data-level='4'] { background-color: #216e39; }
+        .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .report-list { list-style: none; padding: 0; }
+        .report-list li { background: var(--background-color); padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    
+        #viewChecklist .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        #viewChecklist .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        #viewChecklist .header h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+        
+        #viewChecklist .content {
+            padding: 30px;
+        }
+        
+        #viewChecklist .intro-screen {
+            text-align: center;
+        }
+        
+        #viewChecklist .intro-screen h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        #viewChecklist .intro-screen p {
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        
+        #viewChecklist .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1.1em;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        #viewChecklist .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        #viewChecklist .btn-secondary {
+            background: #6c757d;
+            color: white;
+            padding: 10px 20px;
+            font-size: 0.9em;
+        }
+        
+        #viewChecklist .btn-danger {
+            background: #dc3545;
+        }
+        
+        #viewChecklist .dropdown-container {
+            margin: 20px 0;
+        }
+        
+        #viewChecklist select {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        #viewChecklist .problem-container {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        
+        #viewChecklist .problem-title {
+            color: #495057;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        #viewChecklist .problem-content {
+            color: #212529;
+            font-size: 1.1em;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        #viewChecklist .answer-input {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        #viewChecklist .checklist {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .checklist-item.completed {
+            opacity: 0.8;
+        }
+
+        .checklist-item.completed span {
+            text-decoration: line-through;
+            color: var(--gray-text-color);
+        }
+        
+        #viewChecklist .progress-bar {
+            background: #e9ecef;
+            border-radius: 10px;
+            height: 8px;
+            margin: 20px 0;
+        }
+        
+        #viewChecklist .progress-fill {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+        
+        #viewChecklist .navigation {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+        }
+        
+        #viewChecklist .result-summary {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        #viewChecklist .result-item.correct {
+            background: #d4edda;
+        }
+        
+        #viewChecklist .result-item.incorrect {
+            background: #f8d7da;
+        }
+        
+        #viewChecklist .hidden {
+            display: none;
+        }
+        
+        #viewChecklist .quiz-type {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        #viewChecklist .quiz-type h3 {
+            color: #495057;
+            background: linear-gradient(135deg, #ffeaa7, #fdcb6e);
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+        
+        /* 약점 분석기.txt 에서 가져온 스타일 중복 제거 및 유지 */
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.2em;
+            margin-bottom: 10px;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .intro-screen {
+            text-align: center;
+        }
+        
+        .intro-screen h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        
+        .intro-screen p {
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        
+        .dropdown-container {
+            margin: 20px 0;
+        }
+        
+        select {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        .problem-title {
+            color: #495057;
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .problem-content {
+            color: #212529;
+            font-size: 1.1em;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        
+        .answer-input {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        .checklist {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .checklist-item .icon {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+        }
+        
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            z-index: 10001;
+            font-size: 1rem;
+            opacity: 0;
+            transition: opacity 0.3s, top 0.3s;
+        }
+
+        .toast-notification.show {
+            top: 40px;
+            opacity: 1;
+        }
+
+        .toast-notification.error {
+            background-color: var(--red-color);
+        }
+    </style>
+    <!-- [원본 CSS 통합 끝] -->
+
+    <!-- [추가 오버라이드 CSS] -->
+    <style>
+      /* 1) "AI-Math" 로고 박스 숨기기 */
+      .hidden-ai-math {
+          display: none !important;
+      }
+  
+      /* 2) 화면 기본 배경색: 화이트-스카이블루 그라디언트 */
+      body {
+          background: linear-gradient(180deg, #ffffff 0%, #e6f4ff 100%) !important;
+          background-image: none !important; /* 기존 배경 이미지 무력화 */
+      }
+  
+      /* 3) 메인 대시보드 섹션 순서 변경 (위→아래) */
+      #dashboard .dashboard-info-row {
+          display: flex !important;
+          flex-direction: column !important;
+      }
+  
+      .order-1 { order: 1 !important; }
+      .order-2 { order: 2 !important; }
+      .order-3 { order: 3 !important; }
+  
+      /* 4) 복습 센터 > 전체 학습 기록 표 배경을 하얀색으로 변경 */
+      #review .history-table th,
+      #review .history-table td {
+          background-color: #ffffff !important;
+      }
+
+      /* [요구사항 2] 학생 기본정보 박스 높이 1/2 */
+      .student-info-card-half-height > div[style*="display: grid"] {
+          max-height: 75px;
+          overflow-y: auto;
+          padding-right: 5px;
+      }
+    </style>
+</head>
+<body>
+    <!-- [원본 HTML 통합 시작] -->
+    <div id="loading-overlay">
+        <div class="loader-content"><p id="loading-text">처리 중입니다...</p></div>
+    </div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="logo">AI-Math</div>
+        <nav id="main-nav" style="display: none;">
+            <a href="#dashboard" class="nav-link">메인 대시보드</a>
+            <a href="#level-test" class="nav-link">레벨 테스트</a>
+            <a href="#self-eval" class="nav-link">자율 단원별 평가</a>
+            <a href="#checklist" id="navChecklist" class="nav-link">약점 분석기</a>
+            <a href="#analysis" class="nav-link">심층 실력 분석</a>
+            <a href="#review" class="nav-link">복습 센터</a>
+        </nav>
+    </div>
+
+    <main class="main-content" id="main-content">
+        <div id="initial-selection" class="page active"></div>
+        <div id="diagnostic-report" class="page"></div>
+        <div id="dashboard" class="page"></div>
+        <div id="level-test" class="page"></div>
+        <div id="self-eval" class="page"></div>
+        <div id="analysis" class="page"></div>
+        <div id="review" class="page"></div>
+        <div id="problem-session" class="page"></div>
+        <div id="adaptive-report" class="page"></div>
+        <div id="checklist" class="page"></div>
+    </main>
+
+    <div class="settings-icon" onclick="app.openSettings()">
+        <svg viewBox="0 0 24 24">
+            <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+        </svg>
+    </div>
+
+    <div class="settings-modal" id="settings-modal">
+        <div class="settings-content">
+            <div class="settings-header">
+                <h3>⚙️ 설정</h3>
+                <button class="close-settings" onclick="app.closeSettings()">&times;</button>
+            </div>
+            <div class="settings-section">
+                <h4>🔑 API 키 관리</h4>
+                <div class="api-key-section">
+                    <input type="text" id="settings-api-key" class="api-key-input" placeholder="Google AI Studio API 키를 입력하세요">
+                    <button class="btn btn-primary" onclick="app.saveApiKeyFromSettings()">API 키 저장</button>
+                </div>
+            </div>
+            <div class="settings-section">
+                <h4>🗑️ 데이터 초기화</h4>
+                <p style="color: var(--gray-text-color); margin-bottom: 15px;">모든 학습 데이터를 삭제하고 처음 상태로 되돌립니다. 이 작업은 되돌릴 수 없습니다.</p>
+                <button class="reset-button" onclick="app.resetAllData()">🗑️ 모든 데이터 초기화</button>
+            </div>
+        </div>
+    </div>
+    <!-- [원본 HTML 통합 끝] -->
+
+    <!-- [원본 JS 통합 시작] -->
+    <script>
+        // ===================================================================================
+        // 코드1의 AI 문제 생성용 API 키 (기존 기능 유지를 위해 존재)
+        // ===================================================================================
+        const API_KEY = '여기에_Google_AI_Studio_API_키를_입력하세요';
+        // ===================================================================================
+        
+        // ===================================================================================
+        // 코드2의 진단/레벨테스트용 문제 은행 (이미지 경로 수정됨)
+        // ===================================================================================
+        const questionBank = {
+            grade1: {
+                '문자와 식': [
+                    { id: 131, image: './중등 수학/중학교 1학년/1-3 문자와 식/131.png', answer: 8, type: 'subjective', insight: '문자에 수를 대입하는 연습을 하세요.' },
+                    { id: 132, image: './중등 수학/중학교 1학년/1-3 문자와 식/132.png', answer: 12, type: 'subjective', insight: '문자식을 이용한 문제 해결을 연습하세요.' },
+                    { id: 133, image: './중등 수학/중학교 1학년/1-3 문자와 식/133.png', answer: 15, type: 'subjective', insight: '문자와 식의 기본 개념을 이해하세요.' },
+                ],
+                '소인수 분해': [
+                    { id: 111, image: './중등 수학/중학교 1학년/1-1 소인수 분해/111.png', answer: 2, type: 'objective', insight: '소인수분해는 자연수를 소수의 곱으로 나타내는 방법입니다.' },
+                    { id: 112, image: './중등 수학/중학교 1학년/1-1 소인수 분해/112.png', answer: 3, type: 'objective', insight: '소인수분해의 기본은 소수로 나누기입니다.' },
+                    { id: 113, image: './중등 수학/중학교 1학년/1-1 소인수 분해/113 (1).png', answer: 5, type: 'objective', insight: '소인수분해를 통해 약수를 찾을 수 있습니다.' },
+                ],
+                '정수와 유리수수': [
+                    { id: 121, image: './중등 수학/중학교 1학년/1-2 정수와 유리수/121.png', answer: 2, type: 'objective', insight: '소인수분해는 자연수를 소수의 곱으로 나타내는 방법입니다.' },
+                    { id: 122, image: './중등 수학/중학교 1학년/1-2 정수와 유리수/122.png', answer: 3, type: 'objective', insight: '소인수분해의 기본은 소수로 나누기입니다.' },
+                    { id: 123, image: './중등 수학/중학교 1학년/1-2 정수와 유리수수/123 (1).png', answer: 5, type: 'objective', insight: '소인수분해를 통해 약수를 찾을 수 있습니다.' },
+                ],
+                '좌표평면과 그래프': [
+                    { id: 141, image: './중등 수학/중학교 1학년/1-4 좌표평면과 그래프/141.png', answer: 3, type: 'objective', insight: '좌표평면에서 점의 위치는 (x좌표, y좌표)로 나타냅니다.' },
+                    { id: 142, image: './중등 수학/중학교 1학년/1-4 좌표평면과 그래프/142.png', answer: 6, type: 'objective', insight: '좌표평면에서 그래프를 그리는 방법을 연습하세요.' },
+                    { id: 143, image: './중등 수학/중학교 1학년/1-4 좌표평면과 그래프/143.png', answer: 9, type: 'objective', insight: '좌표평면과 그래프의 관계를 이해하세요.' },
+                ],
+                '기본 도형': [
+                    { id: 151, image: './중등 수학/중학교 1학년/1-5 기본도형/151.png', answer: 4, type: 'objective', insight: '삼각형의 세 각의 합은 180°입니다.' },
+                    { id: 152, image: './중등 수학/중학교 1학년/1-5 기본도형/152.png', answer: 7, type: 'objective', insight: '기본 도형의 성질을 파악하는 연습을 하세요.' },
+                    { id: 153, image: './중등 수학/중학교 1학년/1-5 기본도형/153.png', answer: 10, type: 'objective', insight: '도형의 기본 개념을 이해하고 응용하세요.' },
+                ],
+                '평면도형': [
+                    { id: 161, image: './중등 수학/중학교 1학년/1-6 평면도형/161.png', answer: 12, type: 'subjective', insight: '원의 넓이는 πr²이고, 원의 둘레는 2πr입니다.' },
+                    { id: 162, image: './중등 수학/중학교 1학년/1-6 평면도형/162.png', answer: 18, type: 'subjective', insight: '평면도형의 넓이와 둘레를 구하는 방법을 연습하세요.' },
+                    { id: 163, image: './중등 수학/중학교 1학년/1-6 평면도형/163.png', answer: 24, type: 'subjective', insight: '평면도형의 성질을 이용한 문제 해결을 연습하세요.' },
+                ],
+                '입체도형': [
+                    { id: 171, image: './중등 수학/중학교 1학년/1-7 입체도형/171.png', answer: 5, type: 'objective', insight: '직육면체의 부피는 가로 × 세로 × 높이입니다.' },
+                    { id: 172, image: './중등 수학/중학교 1학년/1-7 입체도형/172.png', answer: 8, type: 'objective', insight: '입체도형의 부피와 겉넓이를 구하는 방법을 연습하세요.' },
+                    { id: 173, image: './중등 수학/중학교 1학년/1-7 입체도형/173.png', answer: 11, type: 'objective', insight: '입체도형의 기본 개념과 성질을 이해하세요.' },
+                ],
+                '통계': [
+                    { id: 181, image: './중등 수학/중학교 1학년/1-8 통계/181.png', answer: 5, type: 'objective', insight: '통계의 기본 개념을 이해하세요.' },
+                    { id: 182, image: './중등 수학/중학교 1학년/1-8 통계/182.png', answer: 8, type: 'objective', insight: '통계 자료를 정리하고 해석하는 방법을 연습하세요.' },
+                    { id: 183, image: './중등 수학/중학교 1학년/1-8 통계/183.png', answer: 11, type: 'objective', insight: '통계를 이용한 문제 해결을 연습하세요.' }
+                ]
+            },
+             grade2: {
+                '수와 식': [
+                    { id: 211, image: './중등 수학/중학교 2학년/2-1 수와 식/211.png', answer: 15, type: 'subjective', insight: '다항식의 덧셈과 뺄셈에서는 같은 차수의 항끼리 계산합니다.' },
+                    { id: 212, image: './중등 수학/중학교 2학년/2-1 수와 식/212.png', answer: 20, type: 'subjective', insight: '수와 식의 기본 연산을 연습하세요.' },
+                    { id: 213, image: './중등 수학/중학교 2학년/2-1 수와 식/213.png', answer: 25, type: 'subjective', insight: '복잡한 식의 계산을 단계별로 해결하세요.' },
+                ],
+                '연립부등식과 일차방정식': [
+                    { id: 221, image: './중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/221.png', answer: 4, type: 'objective', insight: '일차방정식을 풀 때는 미지수가 있는 항을 좌변으로, 상수항을 우변으로 이항한 후 계수로 나눕니다.' },
+                    { id: 222, image: './중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/222.png', answer: 7, type: 'objective', insight: '연립방정식의 해를 구하는 방법을 연습하세요.' },
+                    { id: 223, image: './중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/223.png', answer: 10, type: 'objective', insight: '일차부등식과 연립일차방정식의 기본 개념을 이해하세요.' },
+                ],
+                '함수': [
+                    { id: 231, image: './중등 수학/중학교 2학년/2-3 함수/231.png', answer: 11, type: 'subjective', insight: '함수는 x의 값에 따라 y의 값이 정해지는 관계입니다.' },
+                    { id: 232, image: './중등 수학/중학교 2학년/2-3 함수/232.png', answer: 16, type: 'subjective', insight: '함수의 그래프를 그리고 해석하는 방법을 연습하세요.' },
+                    { id: 233, image: './중등 수학/중학교 2학년/2-3 함수/233.png', answer: 21, type: 'subjective', insight: '함수의 성질과 응용을 이해하세요.' },
+                ],
+                '도형의 성질': [
+                    { id: 241, image: './중등 수학/중학교 2학년/2-4 도형의 성질/241.png', answer: 2, type: 'objective', insight: '평행사변형의 대변은 평행하고 길이가 같습니다.' },
+                    { id: 242, image: './중등 수학/중학교 2학년/2-4 도형의 성질/242.png', answer: 5, type: 'objective', insight: '도형의 성질을 이용한 문제 해결을 연습하세요.' },
+                    { id: 243, image: './중등 수학/중학교 2학년/2-4 도형의 성질/243.png', answer: 8, type: 'objective', insight: '도형의 기본 성질과 응용을 이해하세요.' },
+                ],
+                '도형의 닮음': [
+                    { id: 251, image: './중등 수학/중학교 2학년/2-5 도형의 닮음/251.png', answer: 3, type: 'objective', insight: '닮은 도형에서는 대응하는 변의 길이의 비가 같고, 대응하는 각의 크기가 같습니다.' },
+                    { id: 252, image: './중등 수학/중학교 2학년/2-5 도형의 닮음/252.png', answer: 6, type: 'objective', insight: '닮음의 조건과 성질을 이용한 문제 해결을 연습하세요.' },
+                    { id: 253, image: './중등 수학/중학교 2학년/2-5 도형의 닮음/253.png', answer: 9, type: 'objective', insight: '도형의 닮음과 관련된 응용 문제를 해결하세요.' },
+                ],
+                '확률': [
+                    { id: 261, image: './중등 수학/중학교 2학년/2-6 확률/261.png', answer: 13, type: 'subjective', insight: '확률은 특정 사건이 일어날 가능성을 0과 1 사이의 수로 나타낸 것입니다.' },
+                    { id: 262, image: './중등 수학/중학교 2학년/2-6 확률/262.png', answer: 18, type: 'subjective', insight: '확률의 기본 개념과 계산 방법을 연습하세요.' },
+                    { id: 263, image: './중등 수학/중학교 2학년/2-6 확률/263.png', answer: 23, type: 'subjective', insight: '확률을 이용한 문제 해결과 응용을 연습하세요.' },
+                ]
+            },
+            grade3: {
+                '실수와 그 연산산': [
+                    { id: 311, image: './중등 수학/중학교 3학년/3-1 실수와 그 연산/311.png', answer: 10, type: 'subjective', insight: '실수는 유리수와 무리수를 포함합니다.' },
+                    { id: 312, image: './중등 수학/중학교 3학년/3-1 실수와 그 연산/312.png', answer: 15, type: 'subjective', insight: '제곱근과 실수의 기본 연산을 연습하세요.' },
+                    { id: 313, image: './중등 수학/중학교 3학년/3-1 실수와 그 연산/313.png', answer: 20, type: 'subjective', insight: '실수와 관련된 복잡한 문제를 해결하세요.' },
+                ],
+                '이차방정식': [
+                    { id: 321, image: './중등 수학/중학교 3학년/3-2 이차방정식/321.png', answer: 5, type: 'objective', insight: '이차방정식 ax² + bx + c = 0의 해는 근의 공식 x = (-b ± √(b² - 4ac)) / 2a를 이용하여 구합니다.' },
+                    { id: 322, image: './중등 수학/중학교 3학년/3-2 이차방정식/322.png', answer: 8, type: 'objective', insight: '이차방정식의 해를 구하는 다양한 방법을 연습하세요.' },
+                    { id: 323, image: './중등 수학/중학교 3학년/3-2 이차방정식/323.png', answer: 11, type: 'objective', insight: '이차방정식의 응용 문제를 해결하세요.' },
+                ],
+                '이차함수': [
+                    { id: 331, image: './중등 수학/중학교 3학년/3-3 이차함수/331.png', answer: 7, type: 'subjective', insight: '이차함수 y = ax² + bx + c의 그래프는 포물선입니다.' },
+                    { id: 332, image: './중등 수학/중학교 3학년/3-3 이차함수/332.png', answer: 12, type: 'subjective', insight: '이차함수의 그래프와 성질을 이해하고 연습하세요.' },
+                    { id: 333, image: './중등 수학/중학교 3학년/3-3 이차함수/333.png', answer: 17, type: 'subjective', insight: '이차함수를 이용한 문제 해결과 응용을 연습하세요.' },
+                ],
+                '삼각비': [
+                    { id: 341, image: './중등 수학/중학교 3학년/3-4 삼각비/341.png', answer: 12, type: 'subjective', insight: '삼각비는 직각삼각형에서 각의 크기에 따라 변의 길이의 비가 정해지는 것을 말합니다.' },
+                    { id: 342, image: './중등 수학/중학교 3학년/3-4 삼각비/342.png', answer: 17, type: 'subjective', insight: '삼각비의 기본 개념과 계산 방법을 연습하세요.' },
+                    { id: 343, image: './중등 수학/중학교 3학년/3-4 삼각비/343.png', answer: 22, type: 'subjective', insight: '삼각비를 이용한 문제 해결과 응용을 연습하세요.' },
+                ],
+                '통계': [
+                    { id: 361, image: './중등 수학/중학교 3학년/3-6 통계/361.png', answer: 14, type: 'subjective', insight: '분산은 편차의 제곱의 평균이고, 표준편차는 분산의 양의 제곱근입니다.' },
+                    { id: 362, image: './중등 수학/중학교 3학년/3-6 통계/362.png', answer: 19, type: 'subjective', insight: '통계의 기본 개념과 계산 방법을 연습하세요.' },
+                    { id: 363, image: './중등 수학/중학교 3학년/3-6 통계/363.png', answer: 24, type: 'subjective', insight: '통계를 이용한 문제 해결과 응용을 연습하세요.' },
+                ],
+                '원의 성질': [
+                    { id: 351, image: './중등 수학/중학교 3학년/3-5 원의 성질/351.png', answer: 14, type: 'subjective', insight: '원의 기본 성질을 이해하세요.' },
+                    { id: 352, image: './중등 수학/중학교 3학년/3-5 원의 성질/352.png', answer: 19, type: 'subjective', insight: '원의 성질을 이용한 문제 해결을 연습하세요.' },
+                    { id: 353, image: './중등 수학/중학교 3학년/3-5 원의 성질/353.png', answer: 24, type: 'subjective', insight: '원의 성질과 관련된 응용 문제를 해결하세요.' }
+                ]
+            }
+        };
+
+        const expectedTimes = {
+            '소인수분해': 40, '정수와 유리수': 35, '문자와 식': 50, '좌표평면과 그래프': 45, '기본도형': 40,
+            '평면도형': 50, '입체도형': 55, '통계': 40, '수와 식': 45, '연립부등식과 일차방정식': 50,
+            '함수': 45, '도형의 성질': 50, '도형의 닮음': 55, '확률': 40, '실수와 그 연산': 45,
+            '이차방정식': 55, '이차함수': 50, '삼각비': 60, '원의 성질': 55
+        };
+
+        // === 문제 DB 시작 ===
+        const PROBLEM_DB = {
+            "중1-소인수분해": [
+                { id: "중1-소인수분해-001", question: "소인수분해 문제 1", images: ["./중등 수학/중학교 1학년/1-1 소인수 분해/111.png"] },
+                { id: "중1-소인수분해-002", question: "소인수분해 문제 2", images: ["./중등 수학/중학교 1학년/1-1 소인수 분해/112.png"] },
+                { id: "중1-소인수분해-003", question: "소인수분해 문제 3", images: ["./중등 수학/중학교 1학년/1-1 소인수 분해/113 (1).png"] }
+            ],
+            "중1-문자와식": [
+                { id: "중1-문자와식-001", question: "문자와 식 문제 1", images: ["./중등 수학/중학교 1학년/1-3 문자와 식/131.png"] },
+                { id: "중1-문자와식-002", question: "문자와 식 문제 2", images: ["./중등 수학/중학교 1학년/1-3 문자와 식/132.png"] }
+            ],
+            "중1-좌표평면과그래프": [
+                { id: "중1-좌표평면과그래프-001", question: "좌표평면과 그래프 문제 1", images: ["./중등 수학/중학교 1학년/1-4 좌표평면과 그래프/141.png"] },
+                { id: "중1-좌표평면과그래프-002", question: "좌표평면과 그래프 문제 2", images: ["./중등 수학/중학교 1학년/1-4 좌표평면과 그래프/142.png"] },
+                { id: "중1-좌표평면과그래프-003", question: "좌표평면과 그래프 문제 3", images: ["./중등 수학/중학교 1학년/1-4 좌표평면과 그래프/143.png"] }
+            ],
+            "중1-기본도형": [
+                { id: "중1-기본도형-001", question: "기본 도형 문제 1", images: ["./중등 수학/중학교 1학년/1-5 기본도형/151.png"] },
+                { id: "중1-기본도형-002", question: "기본 도형 문제 2", images: ["./중등 수학/중학교 1학년/1-5 기본도형/152.png"] },
+                { id: "중1-기본도형-003", question: "기본 도형 문제 3", images: ["./중등 수학/중학교 1학년/1-5 기본도형/153.png"] }
+            ],
+            "중1-평면도형": [
+                { id: "중1-평면도형-001", question: "평면도형 문제 1", images: ["./중등 수학/중학교 1학년/1-6 평면도형/161.png"] }
+            ],
+            "중1-입체도형": [
+                { id: "중1-입체도형-001", question: "입체도형 문제 1", images: ["./중등 수학/중학교 1학년/1-7 입체도형/171.png"] },
+                { id: "중1-입체도형-002", question: "입체도형 문제 2", images: ["./중등 수학/중학교 1학년/1-7 입체도형/172.png"] },
+                { id: "중1-입체도형-003", question: "입체도형 문제 3", images: ["./중등 수학/중학교 1학년/1-7 입체도형/173.png"] }
+            ],
+            "중2-수와식": [
+                { id: "중2-수와식-001", question: "수와 식 문제 1", images: ["./중등 수학/중학교 2학년/2-1 수와 식/211.png"] },
+                { id: "중2-수와식-002", question: "수와 식 문제 2", images: ["./중등 수학/중학교 2학년/2-1 수와 식/212.png"] },
+                { id: "중2-수와식-003", question: "수와 식 문제 3", images: ["./중등 수학/중학교 2학년/2-1 수와 식/213.png"] }
+            ],
+            "중2-연립부등식과일차방정식": [
+                { id: "중2-연립부등식과일차방정식-001", question: "연립부등식과 일차방정식 문제 1", images: ["./중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/221.png"] },
+                { id: "중2-연립부등식과일차방정식-002", question: "연립부등식과 일차방정식 문제 2", images: ["./중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/222.png"] },
+                { id: "중2-연립부등식과일차방정식-003", question: "연립부등식과 일차방정식 문제 3", images: ["./중등 수학/중학교 2학년/2-2 일차부등식과 연립일차방정식/223.png"] }
+            ],
+            "중3-제곱근과실수": [
+                { id: "중3-제곱근과실수-001", question: "제곱근과 실수 문제 1", images: ["./중등 수학/중학교 3학년/3-1 실수와 그 연산/311.png"] },
+                { id: "중3-제곱근과실수-002", question: "제곱근과 실수 문제 2", images: ["./중등 수학/중학교 3학년/3-1 실수와 그 연산/312.png"] },
+                { id: "중3-제곱근과실수-003", question: "제곱근과 실수 문제 3", images: ["./중등 수학/중학교 3학년/3-1 실수와 그 연산/313.png"] }
+            ]
+        };
+        // === 문제 DB 끝 ===
+
+        // === 랜덤 선택 로직 시작 ===
+        function getRandomProblem(gradeUnitKey) {
+            // gradeUnitKey 형식: "중1-소인수분해", "중2-수와식" 등
+            const parts = gradeUnitKey.split('-');
+            if (parts.length !== 2) {
+                return null;
+            }
+            
+            const grade = parts[0]; // "중1", "중2", "중3"
+            const unit = parts[1]; // "소인수분해", "수와식" 등
+            
+            // grade를 questionBank 형식으로 변환
+            let gradeKey;
+            if (grade === '중1') gradeKey = 'grade1';
+            else if (grade === '중2') gradeKey = 'grade2';
+            else if (grade === '중3') gradeKey = 'grade3';
+            else return null;
+            
+            // questionBank에서 해당 단원 찾기
+            const problems = questionBank[gradeKey][unit];
+            if (!problems || problems.length === 0) {
+                return null;
+            }
+            
+            // 랜덤 문제 선택
+            const idx = Math.floor(Math.random() * problems.length);
+            return problems[idx];
+        }
+        // === 랜덤 선택 로직 끝 ===
+
+        // ===================================================================================
+
+        const curriculum = {
+            '1':{'1':{'수와 연산':['소인수분해','정수와 유리수'],'문자와 식':['문자의 사용과 식의 계산','일차방정식'],},'2':{'기하':['기본 도형','작도와 합동','평면도형의 성질','입체도형의 성질'],'확률과 통계':['자료의 정리와 해석'],}},
+            '2':{'1':{'수와 식':['유리수와 순환소수','식의 계산'],'방정식과 부등식':['일차부등식','연립일차방정식'],},'2':{'함수':['일차함수와 그래프','일차함수와 일차방정식의 관계'],'기하':['삼각형과 사각형의 성질','도형의 닮음','피타고라스 정리'],'확률':['경우의 수','확률의 계산'],}},
+            '3':{'1':{'실수와 그 계산':['제곱근과 실수','근호를 포함한 식의 계산'],'이차방정식':['다항식의 곱셈과 인수분해','이차방정식'],},'2':{'이차함수':['이차함수와 그 그래프'],'기하':['삼각비','원의 성질'],'통계':['대푯값과 산포도'],}}
+        };
+        
+        // ===================================================================================
+        // 진단/레벨 테스트 엔진
+        // ===================================================================================
+        const diagnosticEngine = {
+            state: {
+                testType: '',
+                currentQuestionIndex: 0,
+                currentQuestions: [],
+                startTime: 0,
+                timerInterval: null,
+                streak: 0,
+                totalCorrect: 0,
+                answers: [],
+                selectedOption: null,
+                onFinishCallback: null,
+                isTestActive: false,
+                testMode: 'initial' // 'initial' or 'level-test'
+            },
+
+            init(onFinishCallback) {
+                this.state.onFinishCallback = onFinishCallback;
+            },
+
+            start(testType, testMode = 'initial') {
+                this.state.testType = testType;
+                this.state.testMode = testMode;
+                this.state.currentQuestionIndex = 0;
+                this.state.answers = [];
+                this.state.streak = 0;
+                this.state.totalCorrect = 0;
+                this.state.isTestActive = true;
+                this.state.currentQuestions = [];
+                
+                const gradeKey = 'grade' + testType.replace('comprehensive', '').replace('grade','');
+                
+                if (testType === 'comprehensive') {
+                    ['grade1', 'grade2', 'grade3'].forEach(grade => {
+                        Object.keys(questionBank[grade]).forEach(unit => {
+                            const arr = questionBank[grade][unit];
+                            if(arr && arr.length > 0)
+                                this.state.currentQuestions.push({ ...arr[Math.floor(Math.random() * arr.length)], unit, grade: parseInt(grade.replace('grade', '')) });
+                        });
+                    });
+                } else { 
+                    Object.keys(questionBank[gradeKey]).forEach(unit => {
+                         const arr = questionBank[gradeKey][unit];
+                         if(arr && arr.length > 0)
+                            this.state.currentQuestions.push({ ...arr[Math.floor(Math.random() * arr.length)], unit, grade: parseInt(testType.replace('grade', '')) });
+                    });
+                }
+                
+                for (let i = this.state.currentQuestions.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.state.currentQuestions[i], this.state.currentQuestions[j]] = [this.state.currentQuestions[j], this.state.currentQuestions[i]];
+                }
+
+                app.switchPage('problem-session');
+                this.renderQuestion();
+            },
+
+            renderQuestion() {
+                if (this.state.currentQuestionIndex >= this.state.currentQuestions.length) {
+                    this.finishTest();
+                    return;
+                }
+
+                const question = this.state.currentQuestions[this.state.currentQuestionIndex];
+                const container = document.getElementById('problem-session');
+                const progress = ((this.state.currentQuestionIndex + 1) / this.state.currentQuestions.length) * 100;
+
+                const testTitle = this.state.testMode === 'initial' ? '초기 실력 진단평가' : '레벨 테스트';
+
+                let optionsHTML = '';
+                if (question.type === 'objective') {
+                    optionsHTML = `
+                        <div class="objective-options-grid">
+                            <button class="objective-option-btn" data-value="1" onclick="diagnosticEngine.selectOption(1)">1번</button>
+                            <button class="objective-option-btn" data-value="2" onclick="diagnosticEngine.selectOption(2)">2번</button>
+                            <button class="objective-option-btn" data-value="3" onclick="diagnosticEngine.selectOption(3)">3번</button>
+                            <button class="objective-option-btn" data-value="4" onclick="diagnosticEngine.selectOption(4)">4번</button>
+                            <button class="objective-option-btn" data-value="5" onclick="diagnosticEngine.selectOption(5)">5번</button>
+                        </div>
+                    `;
+                } else {
+                    optionsHTML = `<input type="number" id="subjective-answer-input" placeholder="정답을 숫자로 입력하세요">`;
+                }
+
+                container.innerHTML = `
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${progress}%;"></div>
+                    </div>
+                    <div class="timer" id="diagnostic-timer">00:00</div>
+                    <div class="problem-container">
+                        <h2>${testTitle} (${this.state.currentQuestionIndex + 1}/${this.state.currentQuestions.length})</h2>
+                        <p style="text-align:center; color: var(--gray-text-color);"><strong>단원:</strong> ${question.unit}</p>
+                        <img id="problem-image" src="${question.image}" alt="문제 이미지 로딩 실패...">
+                        ${optionsHTML}
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-secondary" onclick="diagnosticEngine.submitAnswer(true)">🤔 모르겠어요</button>
+                        <button class="btn btn-primary" onclick="diagnosticEngine.submitAnswer(false)">정답 제출</button>
+                    </div>
+                `;
+                
+                this.state.selectedOption = null;
+                this.state.startTime = Date.now();
+                this.startTimer();
+            },
+            
+            startTimer() {
+                clearInterval(this.state.timerInterval);
+                this.state.timerInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - this.state.startTime) / 1000);
+                    const minutes = Math.floor(elapsed / 60);
+                    const seconds = elapsed % 60;
+                    const timerEl = document.getElementById('diagnostic-timer');
+                    if (timerEl) {
+                        timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                    }
+                }, 1000);
+            },
+            
+            selectOption(optionValue) {
+                this.state.selectedOption = optionValue;
+                document.querySelectorAll('.objective-option-btn').forEach(btn => {
+                    btn.classList.remove('selected');
+                });
+                const selectedBtn = document.querySelector(`.objective-option-btn[data-value="${optionValue}"]`);
+                if(selectedBtn) selectedBtn.classList.add('selected');
+            },
+
+            submitAnswer(isDontKnow) {
+                clearInterval(this.state.timerInterval);
+                const question = this.state.currentQuestions[this.state.currentQuestionIndex];
+                const timeSpent = Date.now() - this.state.startTime;
+                
+                let userAnswer;
+                let isCorrect = false;
+
+                if (isDontKnow) {
+                    userAnswer = '모르겠어요';
+                } else {
+                    if (question.type === 'objective') {
+                        userAnswer = this.state.selectedOption;
+                        if (userAnswer === null) {
+                            this.startTimer();
+                            return;
+                        }
+                    } else {
+                        const inputEl = document.getElementById('subjective-answer-input');
+                        userAnswer = parseInt(inputEl.value);
+                        if (isNaN(userAnswer)) {
+                           this.startTimer();
+                            return;
+                        }
+                    }
+                    isCorrect = (userAnswer === question.answer);
+                }
+                
+                this.state.answers.push({
+                    question: question,
+                    userAnswer: userAnswer,
+                    isCorrect: isCorrect,
+                    solveTime: timeSpent,
+                });
+
+                this.state.currentQuestionIndex++;
+                this.renderQuestion();
+            },
+            
+            finishTest() {
+                this.state.isTestActive = false;
+                if (this.state.onFinishCallback) {
+                    this.state.onFinishCallback(this.state.answers, {type: this.state.testMode});
+                }
+            }
+        };
+
+        // ===================================================================================
+        // 메인 어플리케이션 로직
+        // ===================================================================================
+        async function withRetry(fn, { retries = 2, base = 800 } = {}) {
+            let lastErr;
+            for (let i = 0; i <= retries; i++) {
+                try {
+                    return await fn();
+                } catch (e) {
+                    lastErr = e;
+                    if (i < retries) {
+                        console.warn(`Attempt ${i + 1} failed for ${e.message}. Retrying in ${base * Math.pow(2, i)}ms...`);
+                        await new Promise(r => setTimeout(r, base * Math.pow(2, i)));
+                    }
+                }
+            }
+            throw lastErr;
+        }
+        
+        // <!-- [ADD] 자율 단원별 평가 신규 로직 시작 -->
+        const selfEvalEngine = {
+            // <!-- [PASTE 1:1 from second code] -->
+            state: {},
+            
+            // <!-- [PASTE 1:1 from second code] -->
+            resetState() {
+                this.state = {
+                    grade: '', 
+                    unit: '', 
+                    numProblems: 5, 
+                    problems: [], 
+                    answers: [],
+                    currentProblemIndex: 0, 
+                    startTime: null, 
+                    endTime: null, 
+                    timerInterval: null
+                };
+            },
+
+            // <!-- [PASTE 1:1 from second code] -->
+            getKey() {
+                return localStorage.getItem('USER_API_KEY') || localStorage.getItem('GEMINI_API_KEY') || app.state.apiKey;
+            },
+
+            // <!-- [PASTE 1:1 from second code] -->
+            createPrompt(payload) {
+                return `
+당신은 한국 중학교 수학 문제 출제 전문가입니다.
+요청에 따라, '${payload.grade}' 학생들을 위한 '${payload.unitId}' 단원의 수학 문제 ${payload.numProblems}개를 생성해주세요.
+
+**출력 규칙:**
+1.  반드시 유효한 단일 JSON 객체 형식으로만 응답해야 합니다. 다른 텍스트는 절대 포함하지 마세요.
+2.  최상위 객체는 "overallDifficulty"와 "problems" 두 개의 키를 가져야 합니다.
+3.  "overallDifficulty" 값은 전체적인 난이도를 나타내는 "상", "중", "하" 중 하나여야 합니다.
+4.  "problems" 키의 값은 문제 객체들의 배열이어야 합니다.
+5.  각 문제 객체는 다음 키를 필수로 포함해야 합니다:
+    - "id": "p1", "p2"와 같은 고유한 문자열 ID
+    - "type": "mcq"(선다형) 또는 "short"(주관식)
+    - "stem": 한국어로 된 문제의 내용
+    - "difficulty": 문제의 개별 난이도로, "상", "중", "하" 중 하나의 값을 가집니다.
+    - "answer": 정답. 선다형(mcq)은 선택지의 인덱스(0-3)인 숫자, 주관식(short)은 문자열.
+6.  선다형("mcq") 문제 객체는 반드시 4개의 선택지를 담은 "choices" (문자열 배열) 키를 추가로 가져야 합니다.
+7.  "image" 키는 선택 사항이며, 이미지 URL(문자열) 또는 null 값을 가질 수 있습니다.
+
+**난이도 분포:**
+- "상" 난이도 문제를 전체의 60% 이상 생성하세요.
+- "중" 난이도 문제는 30% 이하로 생성하세요.
+- "하" 난이도 문제는 10% 이하로 생성하세요.
+
+**요약:**
+- 학년: ${payload.grade}
+- 단원: ${payload.unitId}
+- 문항 수: ${payload.numProblems}
+- 언어: 한국어 (lang: "ko")
+
+JSON 형식 예시:
+{
+  "overallDifficulty": "상",
+  "problems": [
+    {"id":"p1","type":"mcq","stem":"...","choices":["...","...","...","..."],"answer":1,"difficulty":"상","image":null},
+    {"id":"p2","type":"short","stem":"...","answer":"...","difficulty":"중","image":null}
+  ]
+}
+`;
+            },
+            
+            // <!-- [PASTE 1:1 from second code] -->
+            adaptAndValidateResponse(serverData, requestedCount) {
+                if (!serverData?.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    throw new Error("서버 응답 형식이 올바르지 않습니다. (Candidates 없음)");
+                }
+                
+                let parsedData;
+                try {
+                    let jsonText = serverData.candidates[0].content.parts[0].text;
+                    const startIndex = jsonText.indexOf('{');
+                    const endIndex = jsonText.lastIndexOf('}');
+                    if (startIndex === -1 || endIndex === -1) throw new Error("응답에서 유효한 JSON 객체를 찾을 수 없습니다.");
+                    jsonText = jsonText.substring(startIndex, endIndex + 1);
+                    parsedData = JSON.parse(jsonText);
+                } catch (e) {
+                    throw new Error("AI가 생성한 데이터의 형식이 올바르지 않습니다. (JSON 파싱 실패)");
+                }
+
+                const { overallDifficulty, problems } = parsedData;
+
+                if (!overallDifficulty || !['상', '중', '하'].includes(overallDifficulty)) {
+                    throw new Error("최상위 난이도(overallDifficulty) 필드가 없거나 값이 유효하지 않습니다.");
+                }
+
+                if (!Array.isArray(problems)) {
+                    throw new Error("서버 응답 데이터에 문제 배열(problems)이 없습니다.");
+                }
+
+                if (problems.length !== requestedCount) {
+                    // console.warn(`요청한 문항 수(${requestedCount})와 응답(${problems.length})이 일치하지 않습니다. 응답 기준으로 진행합니다.`);
+                }
+
+                for (const problem of problems) {
+                    if (!problem.id || !problem.type || !problem.stem || problem.answer === undefined) {
+                         throw new Error("문제 데이터에 필수 필드(id, type, stem, answer)가 없습니다.");
+                    }
+                    if (!problem.difficulty || !['상', '중', '하'].includes(problem.difficulty)) {
+                        throw new Error(`문제(id: ${problem.id})의 난이도(difficulty) 필드가 없거나 값이 유효하지 않습니다.`);
+                    }
+                }
+
+                return { problems };
+            },
+            
+            // <!-- [PASTE 1:1 from second code] -->
+            handleApiError(error) {
+                app.hideLoading();
+                let message = '';
+                switch (error.status) {
+                    case 401: case 403: case 400:
+                        message = 'API 키가 유효하지 않습니다. 다시 확인해 주세요.';
+                        break;
+                    case 429: case 500: case 503:
+                        message = '일시적 서버 오류입니다. 잠시 후 다시 시도해 주세요.';
+                        break;
+                    default:
+                        message = error.message || '알 수 없는 오류가 발생했습니다. 기본 제공 문제로 대체합니다.';
+                }
+                app.showToast(message, 4000, 'error');
+                console.error("API Error:", error.message || error);
+            },
+
+            // <!-- [PASTE 1:1 from second code] -->
+            async generateProblems() {
+                const apiKey = this.getKey();
+                if (!apiKey) {
+                    app.showToast('API 키가 설정되지 않았습니다. 설정에서 API 키를 입력해주세요.', 3000, 'error');
+                    app.hideLoading();
+                    return;
+                }
+
+                const gradeMap = { '1': '중1', '2': '중2', '3': '중3' };
+                const payload = {
+                    grade: gradeMap[this.state.grade],
+                    unitId: this.state.unit,
+                    numProblems: this.state.numProblems,
+                    lang: 'ko'
+                };
+                
+                const prompt = this.createPrompt(payload);
+
+                try {
+                    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=' + apiKey, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    });
+
+                    if (!response.ok) {
+                        const error = new Error('API request failed');
+                        error.status = response.status;
+                        throw error;
+                    }
+
+                    const data = await response.json();
+                    const { problems } = this.adaptAndValidateResponse(data, payload.numProblems);
+                    
+                    this.state.problems = problems;
+                    this.state.answers = new Array(problems.length).fill(null);
+                    this.state.currentProblemIndex = 0;
+                    this.state.startTime = Date.now();
+                    
+                    app.hideLoading();
+                    app.switchPage('problem-session');
+                    this.renderQuiz();
+
+                } catch (error) {
+                    this.handleApiError(error);
+                    // Fallback to offline questions
+                    const fallbackQuestions = await app.generateQuestionsFromSeedBank({ grade: this.state.grade, topic: this.state.unit, count: this.state.numProblems });
+                    if (fallbackQuestions && fallbackQuestions.length > 0) {
+                        this.state.problems = this.adaptFallbackToNewSchema(fallbackQuestions);
+                        this.state.answers = new Array(this.state.problems.length).fill(null);
+                        this.state.currentProblemIndex = 0;
+                        this.state.startTime = Date.now();
+                        app.switchPage('problem-session');
+                        this.renderQuiz();
+                    } else {
+                        app.showToast('대체 문제 로딩에도 실패했습니다. 메인으로 돌아갑니다.', 3000, 'error');
+                        location.hash = 'dashboard';
+                    }
+                }
+            },
+            
+            // <!-- [ADD] Fallback 문제 스키마를 새 스키마로 변환하는 어댑터 -->
+            adaptFallbackToNewSchema(fallbackProblems) {
+                return fallbackProblems.map((p, i) => ({
+                    id: `fb-${i}`,
+                    type: p.options.length > 0 ? 'mcq' : 'short',
+                    stem: p.question,
+                    difficulty: {1: '하', 2: '중', 3: '상'}[p.difficulty] || '중',
+                    answer: p.answer,
+                    choices: p.options,
+                    image: null,
+                    solution: p.solution // 원본 데이터 보존
+                }));
+            },
+
+            // <!-- [MOD] 기존 UI에 맞게 렌더링 로직 수정 -->
+            renderQuiz() {
+                const index = this.state.currentProblemIndex;
+                const problem = this.state.problems[index];
+                const container = document.getElementById('problem-session');
+
+                const progress = ((index + 1) / this.state.problems.length) * 100;
+                let optionsHTML = '';
+                
+                if (problem.type === 'mcq') {
+                    optionsHTML = `<div class="options-grid">
+                        ${(problem.choices || []).map((opt, i) => 
+                            `<button class="objective-option-btn" data-index="${i}">${i+1}. ${opt}</button>`
+                        ).join('')}
+                    </div>`;
+                } else { // short
+                    optionsHTML = `<input type="text" id="subjective-answer-input" placeholder="정답을 입력하세요">`;
+                }
+
+                container.innerHTML = `
+                    <div class="progress-bar"><div class="progress-fill" style="width:${progress}%"></div></div>
+                    <div class="timer" id="ai-timer">00:00</div>
+                    <div class="problem-container">
+                        <h2>자율 평가: ${this.state.unit} (${index + 1}/${this.state.problems.length})</h2>
+                        <div class="problem-text">${problem.stem}</div>
+                        ${problem.image ? `<img src="${problem.image}" alt="문제 이미지" style="max-width:100%; height:auto; margin-top:10px;">` : ''}
+                        ${optionsHTML}
+                    </div>
+                    <div class="action-buttons">
+                         <button class="btn btn-secondary" id="self-eval-skip">🤔 모르겠어요</button>
+                         <button class="btn btn-primary" id="self-eval-next">다음 문제</button>
+                         <button class="btn btn-primary" id="self-eval-submit" style="display:none;">결과 보기</button>
+                    </div>`;
+
+                // 이벤트 핸들러 바인딩
+                if(problem.type === 'mcq') {
+                    container.querySelectorAll('.objective-option-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            container.querySelectorAll('.objective-option-btn').forEach(b => b.classList.remove('selected'));
+                            btn.classList.add('selected');
+                            this.state.answers[index] = parseInt(btn.dataset.index);
+                        });
+                    });
+                     // 이전에 선택한 답변 복원
+                    if (this.state.answers[index] !== null) {
+                        const selectedBtn = container.querySelector(`.objective-option-btn[data-index="${this.state.answers[index]}"]`);
+                        if (selectedBtn) selectedBtn.classList.add('selected');
+                    }
+                } else {
+                    const inputEl = container.querySelector('#subjective-answer-input');
+                    inputEl.addEventListener('input', () => {
+                        this.state.answers[index] = inputEl.value;
+                    });
+                     // 이전에 입력한 답변 복원
+                    if (this.state.answers[index] !== null) {
+                        inputEl.value = this.state.answers[index];
+                    }
+                }
+
+                const nextBtn = document.getElementById('self-eval-next');
+                const submitBtn = document.getElementById('self-eval-submit');
+                const skipBtn = document.getElementById('self-eval-skip');
+
+                nextBtn.addEventListener('click', () => this.navigate(1));
+                skipBtn.addEventListener('click', () => this.navigate(1, true));
+                submitBtn.addEventListener('click', () => this.submitAnswers());
+
+                if (index === this.state.problems.length - 1) {
+                    nextBtn.style.display = 'none';
+                    submitBtn.style.display = 'inline-block';
+                }
+
+                if (!this.state.timerInterval) {
+                    this.state.timerInterval = setInterval(() => {
+                        if (!this.state.startTime) return;
+                        const elapsed = Math.floor((Date.now() - this.state.startTime) / 1000);
+                        const timerEl = document.getElementById('ai-timer');
+                        if (timerEl) {
+                           timerEl.textContent = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
+                        }
+                    }, 1000);
+                }
+            },
+
+            navigate(direction, isSkip = false) {
+                if (!isSkip) {
+                    const answer = this.state.answers[this.state.currentProblemIndex];
+                    if (answer === null || (typeof answer === 'string' && answer.trim() === '')) {
+                         app.showToast("답을 선택하거나 입력해주세요. 건너뛰려면 '모르겠어요'를 이용하세요.", 3000, 'error');
+                         return;
+                    }
+                } else {
+                    this.state.answers[this.state.currentProblemIndex] = null; // '모르겠어요'는 null로 처리
+                }
+                
+                const newIndex = this.state.currentProblemIndex + direction;
+                if (newIndex >= 0 && newIndex < this.state.problems.length) {
+                    this.state.currentProblemIndex = newIndex;
+                    this.renderQuiz();
+                }
+            },
+
+            // <!-- [PASTE 1:1 from second code] -->
+            submitAnswers() {
+                // 마지막 문제 답안 확인
+                 const lastAnswer = this.state.answers[this.state.currentProblemIndex];
+                 if (lastAnswer === null || (typeof lastAnswer === 'string' && lastAnswer.trim() === '')) {
+                     if(!confirm("'모르겠어요'를 선택하지 않았습니다. 답안을 제출하지 않고 결과 페이지로 이동하시겠습니까?")) return;
+                 }
+
+                this.state.endTime = Date.now();
+                if (this.state.timerInterval) {
+                    clearInterval(this.state.timerInterval);
+                    this.state.timerInterval = null;
+                }
+                
+                const results = this.adaptNewResultsToOldFormat(this.state.problems, this.state.answers, this.state.startTime, this.state.endTime);
+                
+                app.onTestFinish(results, { type: 'self-eval', title: `자율 평가: ${this.state.unit}` });
+            },
+
+            // <!-- [ADD] 새 결과 포맷을 기존 onTestFinish가 사용하는 포맷으로 변환하는 어댑터 -->
+            adaptNewResultsToOldFormat(problems, userAnswers, startTime, endTime) {
+                const totalTime = endTime - startTime;
+                const timePerQuestion = problems.length > 0 ? totalTime / problems.length : 0;
+
+                return problems.map((p, i) => {
+                    let userAnswer = userAnswers[i];
+                    let isCorrect = false;
+
+                    if (userAnswer !== null) {
+                         if (p.type === 'mcq') {
+                            isCorrect = (parseInt(userAnswer) === p.answer);
+                            userAnswer = p.choices[userAnswer] || `선택지 ${userAnswer}`;
+                        } else { // short
+                            isCorrect = (String(userAnswer).trim() == String(p.answer).trim());
+                        }
+                    } else {
+                        userAnswer = '무응답';
+                    }
+
+                    return {
+                        question: {
+                            id: p.id,
+                            question: p.stem,
+                            concept: this.state.unit,
+                            grade: this.state.grade,
+                            options: p.choices || [],
+                            answer: p.type === 'mcq' ? (p.choices[p.answer] || p.answer) : p.answer,
+                            solution: p.solution || 'AI 생성 문제로 별도 해설이 제공되지 않습니다.',
+                            type: '자율평가',
+                            difficulty: p.difficulty, // [ADD] 난이도 정보 추가
+                        },
+                        userAnswer: userAnswer,
+                        isCorrect: isCorrect,
+                        solveTime: timePerQuestion
+                    };
+                });
+            }
+        };
+        // <!-- [ADD] 자율 단원별 평가 신규 로직 끝 -->
+        
+        const app = {
+            state: {},
+            charts: {},
+            // <!-- [REPLACE START: unit-assessment] -->
+            // problemSession: {},
+            // isAIGenerating: false,
+            // <!-- [REPLACE END: unit-assessment] -->
+
+            init() {
+                this.loadState();
+                this.setupEventListeners();
+                this.route();
+            },
+
+            route() {
+                if (diagnosticEngine.state.isTestActive) {
+                    app.switchPage('problem-session');
+                    return;
+                }
+                
+                // <!-- [REPLACE START: unit-assessment] -->
+                // if (this.problemSession.type) {
+                //     this.switchPage('problem-session');
+                //     return;
+                // }
+                // <!-- [REPLACE END: unit-assessment] -->
+
+                const pageId = location.hash.substring(1);
+                
+                if (!this.state.apiKey) {
+                    this.switchPage('initial-selection');
+                    return;
+                }
+
+                if (!this.state.diagnosticDone) {
+                    document.getElementById('main-nav').style.display = 'none';
+                    this.switchPage('initial-selection');
+                } else {
+                    document.getElementById('main-nav').style.display = 'block';
+                    if (pageId === 'initial-selection') {
+                        location.hash = 'dashboard';
+                        return;
+                    }
+                    this.switchPage(pageId || 'dashboard');
+                }
+            },
+
+            loadState() {
+                const storedState = localStorage.getItem('aiMath.checklist');
+                this.state = storedState ? JSON.parse(storedState) : { 
+                    diagnosticDone: false, 
+                    grade: null, 
+                    history: [], 
+                    review: { odapNote: [] }, 
+                    dashboard: {}, 
+                    weakConcepts: [],
+                    checklist: []
+                };
+                this.state.apiKey = localStorage.getItem('GEMINI_API_KEY') || '';
+            },
+            saveState() {
+                localStorage.setItem('aiMath.checklist', JSON.stringify(this.state));
+            },
+            
+            setupEventListeners() {
+                window.addEventListener('hashchange', () => this.route());
+                document.querySelectorAll('#main-nav a').forEach(link => {
+                    link.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const pageId = e.target.hash.substring(1);
+                        if(pageId === 'checklist') console.debug('[Checklist] open');
+                        location.hash = pageId;
+                    });
+                });
+                document.getElementById('settings-modal').addEventListener('click', (e) => {
+                    if (e.target.id === 'settings-modal') this.closeSettings();
+                });
+            },
+
+            switchPage(pageId) {
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                const newPage = document.getElementById(pageId);
+                if (newPage) {
+                    newPage.classList.add('active');
+                    document.querySelectorAll('#main-nav a').forEach(a => a.classList.toggle('active', a.hash === `#${pageId}`));
+                    this.renderPageContent(pageId);
+                }
+            },
+
+            renderPageContent(pageId) {
+                switch (pageId) {
+                    case 'initial-selection': this.renderInitialSelection(); break;
+                    case 'dashboard': this.renderDashboard(); break;
+                    case 'level-test': this.renderLevelTest(); break;
+                    case 'self-eval': this.renderSelfEval(); break;
+                    case 'analysis': this.renderAnalysis(); break;
+                    case 'review': this.renderReview(); break;
+                    case 'checklist': this.renderChecklist(); break;
+                    case 'problem-session': break;
+                    case 'diagnostic-report': break;
+                }
+            },
+
+            renderInitialSelection() {
+                const container = document.getElementById('initial-selection');
+                if (!this.state.apiKey) {
+                    container.innerHTML = `
+                        <div class="card" style="text-align:center;" id="viewLogin">
+                            <h2>🔑 API 키 설정</h2>
+                            <p>AI 문제 생성을 위해 Google AI Studio API 키가 필요합니다.</p>
+                            <div style="margin: 20px 0;">
+                                <input type="text" id="apiKeyInput" placeholder="Google AI Studio API 키를 입력하세요" class="api-key-input" style="max-width: 400px;">
+                            </div>
+                            <button class="btn btn-primary" id="loginBtn" onclick="app.saveApiKey()">API 키 저장</button>
+                        </div>`;
+                } else {
+                    container.innerHTML = `
+                        <div class="card grade-select" id="viewGrade">
+                            <h2>AI-Math에 오신 것을 환영합니다!</h2>
+                            <p>정확한 실력 진단을 위해 현재 학년을 선택해주세요.<br>선택한 학년 기준으로 <strong>초기 실력 진단평가</strong>가 진행됩니다.</p>
+                            <div class="grade-buttons">
+                                <button class="grade-btn" onclick="app.selectGrade(1)">1학년</button>
+                                <button class="grade-btn" onclick="app.selectGrade(2)">2학년</button>
+                                <button class="grade-btn" onclick="app.selectGrade(3)">3학년</button>
+                            </div>
+                        </div>`;
+                }
+            },
+            
+            selectGrade(grade) {
+                if (this.isTestStarting) return;
+                this.isTestStarting = true;
+
+                this.state.grade = grade;
+                this.saveState();
+                
+                this.showLoading('초기 진단평가를 준비 중입니다...');
+                
+                setTimeout(() => {
+                    this.hideLoading();
+                    diagnosticEngine.init(this.onDiagnosticFinish.bind(this));
+                    diagnosticEngine.start('grade' + grade, 'initial');
+                    this.isTestStarting = false;
+                }, 1500);
+            },
+            
+            onDiagnosticFinish(results, session) {
+                results.forEach(result => {
+                    const historyItem = {
+                        question: { id: result.question.id, question: `[이미지 문제] ID: ${result.question.id}`, concept: result.question.unit, grade: result.question.grade, options: [], answer: result.question.answer, solution: result.question.insight, type: '개념확인', difficulty: 2 },
+                        userChoice: result.userAnswer, isCorrect: result.isCorrect, solveTime: result.solveTime, type: session.type, timestamp: Date.now()
+                    };
+                    this.state.history.push(historyItem);
+                    if (!result.isCorrect) {
+                        if (!this.state.review.odapNote.find(item => item.question.id === result.question.id)) {
+                            this.state.review.odapNote.push({ question: historyItem.question, addedOn: result.timestamp });
+                        }
+                    }
+                });
+
+                this.state.diagnosticDone = true;
+                this.updateDashboardAndWeakConcepts();
+                this.saveState();
+                
+                this.renderWrapUpPage(results, session);
+                this.switchPage('diagnostic-report');
+            },
+
+            renderDashboard() {
+                const container = document.getElementById('dashboard');
+                const dashboardState = this.state.dashboard;
+                const conceptA = (this.state.weakConcepts[0] || '일차방정식').split('/')[0].trim();
+
+                container.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h2>메인 학습 대시보드</h2><h4>현재 예상 점수: <span style="color:var(--secondary-color);">${dashboardState.expectedScore || 0}점</span></h4>
+                    </div>
+                    <div class="dashboard-info-row">
+                        <div class="dashboard-info-card card">
+                            <h3>👤 학생 기본정보</h3>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; text-align: center;">
+                                <div><div style="font-size: 1.5rem; font-weight: bold; color: var(--primary-color);">중학교 ${this.state.grade}학년</div><div style="color: var(--gray-text-color);">현재 학년</div></div>
+                                <div><div style="font-size: 1.5rem; font-weight: bold; color: var(--green-color);">${this.state.history.length}</div><div style="color: var(--gray-text-color);">총 학습 문제</div></div>
+                                <div><div style="font-size: 1.5rem; font-weight: bold; color: var(--secondary-color);">${this.state.weakConcepts.length}</div><div style="color: var(--gray-text-color);">취약 개념</div></div>
+                                <div><div style="font-size: 1.5rem; font-weight: bold; color: var(--red-color);">${this.state.review.odapNote.length}</div><div style="color: var(--gray-text-color);">오답 노트</div></div>
+                            </div>
+                        </div>
+                        <div class="dashboard-info-card card">
+                            <h3>오늘의 추천 학습</h3>
+                            <p>'${conceptA}' 유형 정복을 위한 맞춤 문제입니다.</p>
+                            <button class="btn btn-primary" onclick="app.startQuizByConcept('${conceptA}', 5)">풀기 (5문제)</button>
+                        </div>
+                        <div class="dashboard-info-card card">
+                            <h3>🎯 취약 유형 정복하기</h3>
+                            <p class="gray-text-color" style="font-size: 0.9em; margin-top: -10px;">유형(예: 계산, 추론)에 기반한 훈련 세트입니다.</p>
+                            <div class="tag-cloud">
+                                ${this.state.weakConcepts.length > 0 ? this.state.weakConcepts.map(c => `<span class="tag" style="background: var(--red-color);" onclick="app.startQuizByConcept('${c.split('/')[0].trim()}', 3)">${c.split('/')[0].trim()}</span>`).join('') : '<p>취약 개념이 없습니다.</p>'}
+                            </div>
+                        </div>
+                    </div>`;
+            },
+            
+            renderLevelTest() {
+                const container = document.getElementById('level-test');
+                container.innerHTML = `
+                    <h2>📝 레벨 테스트</h2>
+                     <div class="card">
+                        <h3>현재 실력 점검</h3>
+                        <p style="line-height: 1.7; color: var(--gray-text-color);">
+                            현재 자신의 수학 실력을 정확히 파악하고 싶을 때 언제든지 레벨 테스트를 진행할 수 있습니다.
+                            학년별 또는 여러 학년의 핵심 개념을 아우르는 종합 테스트를 통해 자신의 강점과 약점을 확인해보세요.
+                        </p>
+                        <div style="margin-top: 20px; padding: 15px; background-color: var(--background-color); border-radius: 8px;">
+                            <strong>테스트 종류:</strong>
+                            <ul style="margin-top: 10px; padding-left: 20px;">
+                                <li><b>학년별 테스트:</b> 특정 학년의 핵심 단원 문제로 구성</li>
+                                <li><b>종합 테스트:</b> 여러 학년의 중요 개념을 종합적으로 평가</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="card" style="text-align:center;">
+                        <p>아래에서 진행할 테스트를 선택해주세요.</p>
+                        <div class="grade-buttons" style="flex-direction: row; flex-wrap: wrap;">
+                            <button class="btn btn-primary" onclick="app.startLevelTest('grade1')">1학년</button>
+                            <button class="btn btn-primary" onclick="app.startLevelTest('grade2')">2학년</button>
+                            <button class="btn btn-primary" onclick="app.startLevelTest('grade3')">3학년</button>
+                            <button class="btn btn-primary" onclick="app.startLevelTest('comprehensive')">종합</button>
+                        </div>
+                    </div>`;
+            },
+            
+            startLevelTest(testType) {
+                if (this.isTestStarting) return;
+                this.isTestStarting = true;
+
+                this.showLoading('레벨 테스트를 준비 중입니다...');
+                
+                setTimeout(() => {
+                    this.hideLoading();
+                    diagnosticEngine.init(this.onTestFinish.bind(this));
+                    diagnosticEngine.start(testType, 'level-test');
+                    this.isTestStarting = false;
+                }, 1500);
+            },
+
+            onTestFinish(results, session) {
+                 results.forEach(result => {
+                    const historyItem = {
+                        question: result.question, // [MOD] Use the adapted question object directly
+                        userChoice: result.userAnswer, isCorrect: result.isCorrect, solveTime: result.solveTime, type: session.type, timestamp: Date.now()
+                    };
+                    this.state.history.push(historyItem);
+                    if (!result.isCorrect) {
+                        if (!this.state.review.odapNote.find(item => item.question.id === result.question.id)) {
+                            this.state.review.odapNote.push({ question: historyItem.question, addedOn: Date.now() });
+                        }
+                    }
+                });
+                this.updateDashboardAndWeakConcepts();
+                this.saveState();
+                
+                if (session.type === 'quiz') {
+                    const itemText = `${session.title} 완료`;
+                    this.addChecklistItem(null, itemText, true);
+                }
+
+                this.renderWrapUpPage(results, session);
+                this.switchPage('diagnostic-report');
+            },
+
+            // <!-- [MOD] Wrap-up 페이지 렌더링 함수 수정 -->
+            renderWrapUpPage(results, session) {
+                const container = document.getElementById('diagnostic-report');
+                let title = '';
+                switch(session.type) {
+                    case 'initial': title = '초기 진단 평가 결과'; break;
+                    case 'level-test': title = '레벨 테스트 결과'; break;
+                    case 'self-eval': title = '자율 단원별 평가 결과'; break;
+                    case 'quiz': title = `${session.title} 결과`; break;
+                    default: title = '결과 리포트';
+                }
+
+                const totalQuestions = results.length;
+                const correctCount = results.filter(r => r.isCorrect).length;
+                const incorrectCount = totalQuestions - correctCount;
+                const totalTime = results.reduce((sum, r) => sum + r.solveTime, 0);
+                const score = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+                
+                // <!-- [ADD] 난이도별 오답 분포 계산 -->
+                const incorrectByDifficulty = results
+                    .filter(r => !r.isCorrect && r.question.difficulty)
+                    .reduce((acc, r) => {
+                        const diff = r.question.difficulty;
+                        acc[diff] = (acc[diff] || 0) + 1;
+                        return acc;
+                    }, {});
+
+                // <!-- [ADD] 난이도별 오답 분포 요약 HTML 생성 -->
+                const difficultySummaryHtml = `
+                    <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--border-color);">
+                        <h4 style="margin-bottom: 10px;">난이도별 오답 수</h4>
+                        <div style="display: flex; justify-content: space-around; text-align: center;">
+                            <div><div style="font-size: 1.5rem; font-weight: bold; color: #f44336;">${incorrectByDifficulty['상'] || 0}</div><div>상</div></div>
+                            <div><div style="font-size: 1.5rem; font-weight: bold; color: #ff9800;">${incorrectByDifficulty['중'] || 0}</div><div>중</div></div>
+                            <div><div style="font-size: 1.5rem; font-weight: bold; color: #4caf50;">${incorrectByDifficulty['하'] || 0}</div><div>하</div></div>
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = `
+                    <h2>📊 ${title}</h2>
+                    <div class="card">
+                        <h3>시험 요약</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; text-align: center;">
+                            <div><div style="font-size: 1.8rem; font-weight: bold;">${totalQuestions}</div><div>총 문항 수</div></div>
+                            <div><div style="font-size: 1.8rem; font-weight: bold; color: var(--green-color);">${correctCount}</div><div>정답 수</div></div>
+                            <div><div style="font-size: 1.8rem; font-weight: bold; color: var(--red-color);">${incorrectCount}</div><div>오답 수</div></div>
+                            <div><div style="font-size: 1.8rem; font-weight: bold;">${Math.floor(totalTime / 1000)}초</div><div>총 소요 시간</div></div>
+                            <div><div style="font-size: 1.8rem; font-weight: bold; color: var(--primary-color);">${score}%</div><div>정답률</div></div>
+                        </div>
+                        ${ session.type === 'self-eval' ? difficultySummaryHtml : '' } <!-- [ADD] 자율 평가일 때만 난이도 요약 표시 -->
+                    </div>
+                    <div class="card">
+                        <h3>문항별 상세 결과</h3>
+                        <table class="data-table">
+                            <!-- [MOD] 테이블 헤더 변경 -->
+                            <thead><tr><th>번호</th><th>결과</th><th>난이도</th><th>내 답안</th><th>정답</th><th>소요시간(초)</th></tr></thead>
+                            <tbody>
+                                <!-- [MOD] 테이블 바디 렌더링 변경 -->
+                                ${results.map((r, i) => {
+                                    let resultText, resultColor;
+                                    if (r.userAnswer === '무응답') {
+                                        resultText = '무응답';
+                                        resultColor = 'var(--gray-text-color)';
+                                    } else if (r.isCorrect) {
+                                        resultText = '정답';
+                                        resultColor = 'var(--green-color)';
+                                    } else {
+                                        resultText = '오답';
+                                        resultColor = 'var(--red-color)';
+                                    }
+                                    
+                                    const difficultyMap = {'상': 'high', '중': 'mid', '하': 'low'};
+                                    const difficultyColors = {'high': '#f44336', 'mid': '#ff9800', 'low': '#4caf50'};
+                                    const difficultyKey = difficultyMap[r.question.difficulty] || 'mid';
+
+                                    return `
+                                    <tr>
+                                        <td>${i + 1}</td>
+                                        <td style="color: ${resultColor}; font-weight: bold;">${resultText}</td>
+                                        <td><span style="color: ${difficultyColors[difficultyKey]}; font-weight: bold;">${r.question.difficulty || '중'}</span></td>
+                                        <td>${r.userAnswer}</td>
+                                        <td>${r.question.answer}</td>
+                                        <td>${(r.solveTime / 1000).toFixed(1)}</td>
+                                    </tr>
+                                    `
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="action-buttons">
+                        <button id="goDashboardBtn" class="btn btn-primary">메인 대시보드로 가기</button>
+                    </div>`;
+            },
+            
+            finishTestAndGoToDashboard() {
+                location.hash = 'dashboard';
+            },
+
+            updateUnitOptionsForEval() {
+                const grade = document.getElementById('eval-grade').value;
+                const unitSelect = document.getElementById('eval-unit');
+                
+                // <!-- [MOD] Use static data from new logic instead of questionBank -->
+                const staticUnits = {
+                    '1': { '소인수 분해': '소인수 분해', '정수와 유리수수': '정수와 유리수', '문자와 식': '문자와 식', '좌표평면과 그래프': '좌표평면과 그래프', '기본 도형': '기본 도형', '평면도형': '평면도형', '입체도형': '입체도형', '통계': '통계' },
+                    '2': { '수와 식': '수와 식', '연립부등식과 일차방정식': '일차부등식과 연립일차방정식', '함수': '함수', '도형의 성질': '도형의 성질', '도형의 닮음': '도형의 닮음', '확률': '확률' },
+                    '3': { '실수와 그 연산산': '실수와 그 연산', '이차방정식': '이차 방정식', '이차함수': '이차함수', '삼각비': '삼각비', '원의 성질': '원의 성질', '통계': '통계' }
+                };
+
+                if (!unitSelect) return;
+                
+                const units = Object.keys(staticUnits[grade] || {});
+                unitSelect.innerHTML = '<option value="">단원을 선택하세요</option>';
+                units.forEach(unit => {
+                    unitSelect.innerHTML += `<option value="${unit}">${unit}</option>`;
+                });
+            },
+
+            renderSelfEval() {
+                document.getElementById('self-eval').innerHTML = `
+                    <h2>🎯 자율 단원별 평가</h2>
+                    <div class="card">
+                        <h3>📖 평가 범위 선택</h3>
+                        <div class="api-key-section" style="background-color: var(--card-bg-color); padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border-color);">
+                            <h4 style="margin-top: 0; margin-bottom: 10px; color: var(--text-color);">사용자 API 키 (선택 사항)</h4>
+                            <p style="font-size: 0.9em; color: var(--gray-text-color); margin-bottom: 15px;">
+                                개인의 Google AI Studio API 키를 사용해 문제를 생성할 수 있습니다. 키가 없으면 기본 제공 문제로 진행됩니다.
+                            </p>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="user-api-key-input" class="api-key-input" placeholder="여기에 API 키를 붙여넣으세요" style="flex-grow: 1;">
+                                <button class="btn btn-secondary" onclick="app.saveUserApiKey()" style="flex-shrink: 0;">키 저장</button>
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: flex-start;">
+                            <div style="display: flex; flex-direction: column; gap: 20px;">
+                                <div class="form-group">
+                                    <label for="eval-grade" style="font-weight: 700;">학년 선택</label>
+                                    <select id="eval-grade" onchange="app.updateUnitOptionsForEval()">
+                                        <option value="1">중학교 1학년</option>
+                                        <option value="2">중학교 2학년</option>
+                                        <option value="3">중학교 3학년</option>
+                                    </select>
+                                </div>
+                                <div style="background-color: #F4F7FC; padding: 20px; border-radius: 8px;">
+                                    <h4 style="margin-top:0; margin-bottom:15px; color: var(--text-color);">🚀 AI 문제 생성 특징:</h4>
+                                    <ul style="padding-left: 20px; margin: 0; color: var(--gray-text-color); line-height: 1.8; font-size: 0.95em;">
+                                        <li>최신 AI 모델 기반의 새로운 문제 생성</li>
+                                        <li>상/중/하 난이도별 문제 제공</li>
+                                        <li>선다형 및 주관식 문제 유형 지원</li>
+                                        <li>매번 다른 문제로 반복 학습 가능</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 20px;">
+                                <div class="form-group">
+                                    <label for="eval-unit" style="font-weight: 700;">단원 선택</label>
+                                    <select id="eval-unit">
+                                        <option>단원을 선택하세요</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="eval-q-count" style="font-weight: 700;">문제 수</label>
+                                    <input type="number" id="eval-q-count" value="5" min="1" max="10">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="action-buttons" style="margin-top: 30px; justify-content: flex-start;">
+                            <button class="btn btn-primary" onclick="app.startSelfEval()" style="padding: 15px 30px; font-size: 1.1em;">자율 단원별 평가</button>
+                        </div>
+                    </div>`;
+                this.updateUnitOptionsForEval();
+                const savedUserKey = localStorage.getItem('USER_API_KEY');
+                if (savedUserKey) {
+                    document.getElementById('user-api-key-input').value = savedUserKey;
+                }
+            },
+
+            saveUserApiKey() {
+                const keyInput = document.getElementById('user-api-key-input');
+                if (keyInput) {
+                    const key = keyInput.value.trim();
+                    if (key) {
+                        localStorage.setItem('USER_API_KEY', key);
+                        this.showToast('사용자 API 키가 저장되었습니다.', 2000);
+                    } else {
+                        localStorage.removeItem('USER_API_KEY');
+                        this.showToast('사용자 API 키가 삭제되었습니다.', 2000);
+                    }
+                }
+            },
+            
+            // <!-- [REPLACE START: unit-assessment] -->
+            // 기존 startSelfEval 및 관련 AI 생성/풀이 로직 전체 삭제
+            async startSelfEval() {
+                const grade = document.getElementById('eval-grade').value;
+                const topic = document.getElementById('eval-unit').value;
+                const count = document.getElementById('eval-q-count').value;
+
+                if (!topic || topic === "단원을 선택하세요") {
+                    this.showToast("단원을 선택해주세요.", 3000, 'error');
+                    return;
+                }
+                const numCount = parseInt(count);
+                if(isNaN(numCount) || numCount < 1 || numCount > 10) {
+                    this.showToast("문제 수는 1에서 10 사이로 설정해주세요.", 3000, 'error');
+                    return;
+                }
+
+                this.showLoading(`AI가 '${topic}' ${numCount}문제를 생성 중입니다...`);
+                
+                selfEvalEngine.resetState();
+                selfEvalEngine.state.grade = grade;
+                selfEvalEngine.state.unit = topic;
+                selfEvalEngine.state.numProblems = numCount;
+                
+                selfEvalEngine.generateProblems();
+            },
+
+            async startQuizByConcept(concept, count) {
+                // 이 함수는 기존 추천 학습 기능용으로 유지하되, 새 엔진 대신 기존 폴백 로직을 사용하도록 함.
+                this.showLoading(`AI가 '${concept}' 문제를 생성 중입니다...`);
+                try {
+                     const questions = await this.generateQuestionsFromSeedBank({ grade: this.state.grade, topic: concept, count });
+                     if (!questions || questions.length === 0) throw new Error("No fallback questions found.");
+                    
+                     const adaptedProblems = selfEvalEngine.adaptFallbackToNewSchema(questions);
+                     const results = selfEvalEngine.adaptNewResultsToOldFormat(adaptedProblems, [], Date.now(), Date.now());
+                     const session = { type: 'quiz', title: `취약 유형 정복: ${concept}` };
+                     
+                     // This part is a bit tricky, as we're not running a quiz but showing results of a generated set.
+                     // For simplicity, we'll just show the questions in the review tab.
+                     // A more complete implementation would run a quiz session.
+                     
+                     results.forEach(result => {
+                        const historyItem = {
+                            question: result.question, userChoice: 'N/A', isCorrect: false, solveTime: 0, type: session.type, timestamp: Date.now()
+                        };
+                        this.state.history.push(historyItem);
+                        this.state.review.odapNote.push({ question: historyItem.question, addedOn: Date.now() });
+                     });
+                     this.saveState();
+                     this.hideLoading();
+                     app.showToast(`${concept} 관련 ${questions.length} 문제가 오답노트에 추가되었습니다. 복습센터에서 확인하세요.`, 4000);
+                     location.hash = 'review';
+
+                } catch (error) {
+                    this.hideLoading();
+                    this.showToast('추천 문제 생성에 실패했습니다.', 3000, 'error');
+                    console.error("Failed to start quiz by concept:", error);
+                }
+            },
+            
+            // 기존 AI 문제 생성 로직은 selfEvalEngine으로 대체되었으므로 삭제.
+            // 단, 폴백 로직은 startQuizByConcept 등에서 재사용될 수 있으므로 남겨둠.
+            async generateQuestionsFromSeedBank({ grade, topic, count }) {
+                const gradeKey = 'grade' + grade;
+                const availableUnits = questionBank[gradeKey];
+                
+                // 단원 이름 매핑 (기존 키와 새 키가 다를 수 있음)
+                const unitMap = {
+                    '이차 방정식': '이차방정식',
+                    '실수와 그 연산': '실수와 그 연산산',
+                    // ... 기타 필요한 매핑 추가
+                };
+                const mappedTopic = unitMap[topic] || topic;
+                
+                if (!availableUnits || !availableUnits[mappedTopic]) {
+                    console.warn(`No questions found for grade ${grade}, topic '${topic}' (mapped to '${mappedTopic}')`);
+                    return [];
+                }
+                const unitQuestions = [...availableUnits[mappedTopic]];
+                const selected = [];
+                const numToSelect = Math.min(count, unitQuestions.length);
+
+                for (let i = 0; i < numToSelect; i++) {
+                    const randomIndex = Math.floor(Math.random() * unitQuestions.length);
+                    const qData = unitQuestions.splice(randomIndex, 1)[0];
+                    selected.push({
+                        grade: grade,
+                        concept: topic,
+                        type: qData.type,
+                        difficulty: 2, // 기본값
+                        question: `[오프라인 문제] 다음 이미지의 문제를 푸시오: <br><img src="${qData.image}" style="max-width:100%; display:block; margin-top:10px;">`,
+                        options: qData.type === 'objective' ? ["1", "2", "3", "4", "5"] : [],
+                        answer: qData.answer,
+                        solution: qData.insight
+                    });
+                }
+                return selected;
+            },
+            // <!-- [REPLACE END: unit-assessment] -->
+            
+            renderAnalysis() {
+                document.getElementById('analysis').innerHTML = `
+                    <h2>📈 심층 실력 분석</h2>
+                    <div class="card" style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border: 1px solid #2196f3;">
+                        <h3 style="color: #1976d2; margin-bottom: 15px;">📅 평가 데이터 정보</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                            <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.8); border-radius: 8px;">
+                                <div style="font-size: 1.2rem; font-weight: bold; color: #1976d2;">최근 평가일</div>
+                                <div id="last-evaluation-date" style="font-size: 1.5rem; font-weight: bold; color: #1565c0;">--</div>
+                            </div>
+                            <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.8); border-radius: 8px;">
+                                <div style="font-size: 1.2rem; font-weight: bold; color: #1976d2;">총 평가 횟수</div>
+                                <div id="total-evaluations" style="font-size: 1.5rem; font-weight: bold; color: #1565c0;">--</div>
+                            </div>
+                            <div style="text-align: center; padding: 15px; background: rgba(255,255,255,0.8); border-radius: 8px;">
+                                <div style="font-size: 1.2rem; font-weight: bold; color: #1976d2;">데이터 업데이트</div>
+                                <div id="data-update-time" style="font-size: 1.5rem; font-weight: bold; color: #1565c0;">--</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>📊 전체 학습 통계</h3>
+                        <div id="overall-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 20px;">
+                            <div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                                <div style="font-size: 2rem; font-weight: bold; color: var(--primary-color);" id="total-problems">0</div>
+                                <div>총 누적 풀이 문제수</div>
+                            </div>
+                            <div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                                <div style="font-size: 2rem; font-weight: bold; color: var(--green-color);" id="correct-rate">0%</div>
+                                <div>정답률</div>
+                            </div>
+                            <div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                                <div style="font-size: 2rem; font-weight: bold; color: var(--secondary-color);" id="avg-time">0초</div>
+                                <div>평균 풀이시간</div>
+                            </div>
+                            <div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                                <div style="font-size: 2rem; font-weight: bold; color: var(--red-color);" id="weak-concepts-count">0</div>
+                                <div>취약 개념 수</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>📈 문제 유형별 평균 풀이 시간 (초)</h3>
+                        <div style="height: 350px;"><canvas id="barChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>🎯 난이도별 정답률</h3>
+                        <div style="height: 350px;"><canvas id="difficultyChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>📅 일별 학습 활동</h3>
+                        <div style="height: 350px;"><canvas id="activityChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>🏷️ 취약 개념 태그 클라우드</h3>
+                        <div id="tag-cloud-container" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; min-height: 100px;"></div>
+                    </div>
+                    <div class="card">
+                        <h3>📋 상세 분석 리포트</h3>
+                        <div id="detailed-analysis" style="margin-top: 20px;"></div>
+                    </div>`;
+                this.updateOverallStats();
+                this.updateEvaluationDataInfo();
+                this.createBarChart();
+                this.createDifficultyChart();
+                this.createActivityChart();
+                this.renderTagCloud();
+                this.renderDetailedAnalysis();
+            },
+
+            updateOverallStats() {
+                const history = this.state.history;
+                const totalProblems = history.length;
+                const correctProblems = history.filter(h => h.isCorrect).length;
+                const correctRate = totalProblems > 0 ? Math.round((correctProblems / totalProblems) * 100) : 0;
+                const avgTime = totalProblems > 0 ? Math.round(history.reduce((sum, h) => sum + h.solveTime, 0) / totalProblems / 1000) : 0;
+                const weakConcepts = new Set(history.filter(h => !h.isCorrect).map(h => (h.question.concept || '').split(',')[0].trim())).size;
+                document.getElementById('total-problems').textContent = totalProblems;
+                document.getElementById('correct-rate').textContent = correctRate + '%';
+                document.getElementById('avg-time').textContent = avgTime + '초';
+                document.getElementById('weak-concepts-count').textContent = weakConcepts;
+            },
+            
+            updateEvaluationDataInfo() {
+                const history = this.state.history;
+                let lastEvaluationDate = '기록 없음';
+                if (history.length > 0) {
+                    const lastEntry = history[history.length - 1];
+                    if (lastEntry.timestamp) {
+                        lastEvaluationDate = new Date(lastEntry.timestamp).toLocaleDateString('ko-KR');
+                    }
+                }
+                const sessionTypes = new Set(history.map(h => h.type).filter(Boolean));
+                const totalEvaluations = sessionTypes.size;
+                const dataUpdateTime = new Date().toLocaleString('ko-KR');
+                const lastEvaluationDateEl = document.getElementById('last-evaluation-date');
+                const totalEvaluationsEl = document.getElementById('total-evaluations');
+                const dataUpdateTimeEl = document.getElementById('data-update-time');
+                if (lastEvaluationDateEl) lastEvaluationDateEl.innerHTML = `마지막 응시: ${lastEvaluationDate}`;
+                if (totalEvaluationsEl) totalEvaluationsEl.textContent = totalEvaluations;
+                if (dataUpdateTimeEl) dataUpdateTimeEl.innerHTML = `분석 기준 시각: ${dataUpdateTime}`;
+            },
+            
+            createBarChart() {
+                const container = document.getElementById('barChart');
+                if(!container) return;
+                const types = [...new Set(this.state.history.map(h => h.question.type || '기타'))];
+                const data = types.map(type => {
+                    const relevantHistory = this.state.history.filter(h => (h.question.type || '기타') === type);
+                    if (relevantHistory.length === 0) return 0;
+                    const totalTime = relevantHistory.reduce((sum, h) => sum + h.solveTime, 0);
+                    return parseFloat((totalTime / relevantHistory.length / 1000).toFixed(1));
+                });
+                const ctx = container.getContext('2d');
+                if (this.charts.bar) this.charts.bar.destroy();
+                this.charts.bar = new Chart(ctx, {
+                    type: 'bar', 
+                    data: { 
+                        labels: types, 
+                        datasets: [{ 
+                            label: '평균 풀이 시간(초)', 
+                            data, 
+                            backgroundColor: '#36A2EB'
+                        }] 
+                    },
+                    options: { 
+                        responsive: true, 
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true } } 
+                    }
+                });
+            },
+            
+            createDifficultyChart() {
+                const container = document.getElementById('difficultyChart');
+                if (!container) return;
+                const history = this.state.history;
+                const difficultyData = {};
+                history.forEach(h => {
+                    const difficulty = h.question.difficulty || '중';
+                    if (!difficultyData[difficulty]) {
+                        difficultyData[difficulty] = { total: 0, correct: 0 };
+                    }
+                    difficultyData[difficulty].total++;
+                    if (h.isCorrect) difficultyData[difficulty].correct++;
+                });
+
+                const labels = Object.keys(difficultyData).sort((a,b) => ['하','중','상'].indexOf(a) - ['하','중','상'].indexOf(b));
+                const data = labels.map(label => {
+                    const d = difficultyData[label];
+                    return d.total > 0 ? Math.round((d.correct / d.total) * 100) : 0;
+                });
+                const backgroundColors = labels.map(label => ({'하': '#4CAF50', '중': '#FFC107', '상': '#F44336'}[label]));
+
+                const ctx = container.getContext('2d');
+                if (this.charts.difficulty) this.charts.difficulty.destroy();
+                this.charts.difficulty = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{ label: '정답률 (%)', data, backgroundColor: backgroundColors }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            },
+            
+            createActivityChart() {
+                const container = document.getElementById('activityChart');
+                if (!container) return;
+                const history = this.state.history;
+                const activityData = {};
+                for (let i = 6; i >= 0; i--) {
+                    const date = new Date();
+                    date.setDate(date.getDate() - i);
+                    const dateStr = date.toLocaleDateString();
+                    activityData[dateStr] = 0;
+                }
+                history.forEach(h => {
+                    const dateStr = new Date(h.timestamp).toLocaleDateString();
+                    if (activityData[dateStr] !== undefined) activityData[dateStr]++;
+                });
+                const labels = Object.keys(activityData);
+                const data = Object.values(activityData);
+                const ctx = container.getContext('2d');
+                if (this.charts.activity) this.charts.activity.destroy();
+                this.charts.activity = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{ label: '문제 수', data, borderColor: '#4A90E2', tension: 0.1 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                    }
+                });
+            },
+            
+            renderTagCloud() {
+                const container = document.getElementById('tag-cloud-container');
+                if (!container) return;
+                const concepts = this.state.history.filter(h => !h.isCorrect)
+                    .reduce((acc, h) => {
+                        const concept = (h.question.concept || '').split(',')[0].trim();
+                        if (concept) acc[concept] = (acc[concept] || 0) + 1;
+                        return acc;
+                    }, {});
+                
+                container.innerHTML = Object.entries(concepts).sort((a,b) => b[1] - a[1]).map(([concept, count]) => {
+                    const fontSize = Math.min(32, 14 + count * 2);
+                    const blueShades = ['#1E3A8A', '#2563EB', '#3B82F6', '#60A5FA', '#93C5FD'];
+                    const color = blueShades[count % blueShades.length];
+                    return `<button class="btn" style="font-size:${fontSize}px; background-color:${color}; color:white; padding: 8px 16px; margin: 5px; border-radius: 20px;" onclick="app.startQuizByConcept('${concept}', 5)">${concept} (${count})</button>`;
+                }).join('') || '<p>오답 기록이 없습니다.</p>';
+            },
+            
+            renderDetailedAnalysis() {
+                const container = document.getElementById('detailed-analysis');
+                if (!container) return;
+                const history = this.state.history;
+                if (history.length === 0) {
+                    container.innerHTML = '<p>학습 기록이 없습니다.</p>';
+                    return;
+                }
+                const wrongConcepts = history.filter(h => !h.isCorrect)
+                    .reduce((acc, h) => {
+                        const concept = (h.question.concept || '').split('/')[0].trim();
+                        if(concept) acc[concept] = (acc[concept] || 0) + 1;
+                        return acc;
+                    }, {});
+                const topWrongConcepts = Object.entries(wrongConcepts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+                
+                const fastConcepts = history.filter(h => h.isCorrect)
+                    .reduce((acc, h) => {
+                        const concept = (h.question.concept || '').split('/')[0].trim();
+                        if (concept) {
+                            if (!acc[concept]) acc[concept] = [];
+                            acc[concept].push(h.solveTime);
+                        }
+                        return acc;
+                    }, {});
+                const topFastConcepts = Object.entries(fastConcepts)
+                    .map(([concept, times]) => ({
+                        concept,
+                        avgTime: Math.round(times.reduce((sum, time) => sum + time, 0) / times.length / 1000)
+                    }))
+                    .sort((a, b) => a.avgTime - b.avgTime).slice(0, 3);
+
+                container.innerHTML = `
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div><h4>🚨 가장 많이 틀린 개념 TOP 5</h4>
+                            <ul style="list-style: none; padding: 0;">
+                                ${topWrongConcepts.map((c, i) => `<li style="padding: 10px; margin: 5px 0; background: #fff3cd; border-radius: 5px; display: flex; justify-content: space-between; align-items: center;"><span>${i + 1}. ${c[0]}</span><strong style="color: var(--red-color);">${c[1]}회</strong></li>`).join('')}
+                            </ul>
+                        </div>
+                        <div><h4>⚡ 가장 빠르게 푼 개념 TOP 3</h4>
+                            <ul style="list-style: none; padding: 0;">
+                                ${topFastConcepts.map((c, i) => `<li style="padding: 10px; margin: 5px 0; background: #d4edda; border-radius: 5px; display: flex; justify-content: space-between; align-items: center;"><span>${i + 1}. ${c.concept}</span><strong style="color: var(--green-color);">${c.avgTime}초</strong></li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            },
+            
+            renderReview() {
+                const container = document.getElementById('review');
+                container.innerHTML = `<h2>📚 복습 센터</h2>
+                    <div class="tabs">
+                        <button class="tab-button active" onclick="app.openTab(event, 'history-tab')">전체 학습 기록</button>
+                        <button class="tab-button" onclick="app.openTab(event, 'wrong-tab')">오답 노트</button>
+                    </div>
+                    <div id="history-tab" class="tab-content active">
+                        <table class="history-table">
+                            <thead><tr><th>날짜</th><th>유형</th><th>개념</th><th>결과</th><th>풀이 시간</th></tr></thead>
+                            <tbody id="history-table-body"></tbody>
+                        </table>
+                    </div>
+                    <div id="wrong-tab" class="tab-content">
+                        <div id="wrong-answers"></div>
+                    </div>`;
+                this.renderHistoryTab();
+                this.renderWrongTab();
+            },
+            renderHistoryTab() {
+                const tbody = document.getElementById('history-table-body');
+                if(!tbody) return;
+                tbody.innerHTML = this.state.history.map(h => `
+                    <tr>
+                        <td>${new Date(h.timestamp).toLocaleDateString()}</td>
+                        <td>${{initial: '초기진단', 'level-test': '레벨테스트', 'self-eval': '자율평가', quiz: '추천문제'}[h.type] || h.type}</td>
+                        <td>${h.question.concept}</td>
+                        <td style="color:${h.isCorrect ? 'var(--green-color)' : 'var(--red-color)'}">${h.isCorrect ? '정답':'오답'}</td>
+                        <td>${(h.solveTime / 1000).toFixed(1)}초</td>
+                    </tr>
+                `).reverse().join('');
+            },
+            renderWrongTab() {
+                const container = document.getElementById('wrong-answers');
+                if(!container) return;
+                container.innerHTML = this.state.review.odapNote.map(item => `
+                    <div class="wrong-answer-card">
+                        <h4>[${item.question.concept}] ${item.question.question}</h4>
+                        <p><b>정답:</b> ${item.question.options && item.question.options.length > item.question.answer ? item.question.options[item.question.answer] : item.question.answer}</p>
+                        <p><b>해설:</b> ${item.question.solution}</p>
+                        <button class="btn" onclick="app.startQuizByConcept('${(item.question.concept || '').split('/')[0].trim()}', 3)">유사 유형 풀기</button>
+                    </div>
+                `).reverse().join('') || '<p>오답 노트가 비어있습니다.</p>';
+            },
+            openTab(evt, tabName) {
+                const parent = evt.target.closest('.tabs').parentNode;
+                parent.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+                parent.querySelectorAll('.tab-button').forEach(tb => tb.classList.remove('active'));
+                parent.querySelector(`#${tabName}`).classList.add('active');
+                evt.currentTarget.classList.add('active');
+            },
+            
+            logAnswer(question, userChoice, isCorrect, solveTime, type) {
+                const logEntry = {
+                    question, userChoice, isCorrect, solveTime, type, timestamp: Date.now()
+                };
+                this.state.history.push(logEntry);
+                if (!isCorrect) {
+                    if (!this.state.review.odapNote.find(item => item.question.question === question.question)) {
+                        this.state.review.odapNote.push({ question, addedOn: Date.now() });
+                    }
+                }
+            },
+            updateDashboardAndWeakConcepts() {
+                const score = this.state.history.length > 0 ? Math.round(this.state.history.filter(h => h.isCorrect).length / this.state.history.length * 100) : 0;
+                this.state.dashboard.expectedScore = score;
+                const incorrectConcepts = this.state.history.filter(h => !h.isCorrect).reduce((acc, h) => {
+                    const concept = (h.question.concept || '').split('/')[0].trim();
+                    if(concept) acc[concept] = (acc[concept] || 0) + 1;
+                    return acc;
+                }, {});
+                this.state.weakConcepts = Object.entries(incorrectConcepts).sort((a,b) => b[1] - a[1]).slice(0, 5).map(c => c[0]);
+            },
+
+            renderChecklist() {
+                const container = document.getElementById('checklist');
+                if (!container) return;
+                container.innerHTML = `
+                    <div class="container" id="viewChecklist">
+                        <div class="header">
+                            <h1>🧮 중학교 수학 약점 파악 테스트</h1>
+                            <p>나의 수학 실력을 정확히 진단해보세요!</p>
+                        </div>
+                        
+                        <div class="content">
+                             <div id="start-screen" class="screen active">
+                                <div class="intro-screen">
+                                    <h2>✨ 미니 퀴즈로 시작하세요!</h2>
+                                    <p>
+                                        간단한 2문제로 기본 실력을 체크한 후,<br>
+                                        본격적인 3문제 테스트로 심화 진단이 가능합니다.<br>
+                                        각 문제마다 상세한 개념 체크리스트를 제공합니다!
+                                    </p>
+                                </div>
+                                <div class="dropdown-container">
+                                    <select id="grade-select">
+                                        <option value="">학년을 선택하세요</option>
+                                        <option value="1">중학교 1학년</option>
+                                        <option value="2">중학교 2학년</option>
+                                        <option value="3">중학교 3학년</option>
+                                    </select>
+                                    
+                                    <select id="unit-select" style="display:none;">
+                                        <option value="">단원을 선택하세요</option>
+                                    </select>
+                                </div>
+                                
+                                <button class="btn" id="start-quiz-btn" style="display:none;">미니 퀴즈 시작하기 🚀</button>
+                            </div>
+
+                            <div id="quiz-screen" class="screen hidden">
+                               <div class="quiz-type">
+                                    <h3 id="quiz-type-indicator">미니 퀴즈 (2문항)</h3>
+                                </div>
+                                <div class="progress-bar">
+                                    <div id="progress-fill" class="progress-fill"></div>
+                                </div>
+                                <div class="problem-container" id="problem-container-main">
+                                    <div id="problem-title" class="problem-title"></div>
+                                    <div id="problem-content" class="problem-content"></div>
+                                    <form id="answer-form" onsubmit="return false;">
+                                      <input type="text" id="answer-input" class="answer-input" placeholder="답을 입력하세요">
+                                      <div style="text-align: center; margin-top: 20px;">
+                                          <button type="submit" class="btn" id="submit-answer">답안 제출</button>
+                                          <button type="button" class="btn btn-secondary" id="dont-know">모르겠어요</button>
+                                          <button type="button" class="btn btn-danger" id="quit-quiz">퀴즈 종료</button>
+                                      </div>
+                                    </form>
+                                </div>
+
+                                <div id="checklist-container" class="checklist hidden">
+                                </div>
+
+                                <div id="mini-quiz-complete" class="hidden" style="text-align:center; margin-top: 20px;">
+                                    <h3>🎉 미니 퀴즈 완료!</h3>
+                                    <p>본 퀴즈로 더 정확한 진단을 받아보세요!</p>
+                                    <div style="text-align: center;">
+                                        <button class="btn" id="start-main-quiz">본 퀴즈 시작하기 💪</button>
+                                        <button class="btn btn-secondary" id="end-mini-quiz">미니 퀴즈만 하기</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="navigation" id="navigation-buttons" style="display:none;">
+                                    <button class="btn btn-secondary" id="prev-problem">이전 문제로</button>
+                                    <button class="btn" id="next-problem">다음 문제로</button>
+                                </div>
+                            </div>
+
+                            <div id="results-screen" class="screen hidden">
+                                <h2>📊 테스트 결과 분석</h2>
+                                <div id="result-summary" class="result-summary"></div>
+                                
+                                <div style="text-align: center;">
+                                    <button class="btn" id="missed-checklist-btn">놓친 개념 다시보기</button>
+                                    <button class="btn" id="review-problems-btn">전체 문제 다시보기</button>
+                                    <button class="btn btn-secondary" id="restart-btn">새로 시작하기</button>
+                                </div>
+                            </div>
+                            
+                            <div id="feedback-screen" class="hidden">
+                                <h2>💡 맞춤형 피드백</h2>
+                                <div id="feedback-content"></div>
+                                <div style="text-align: center; margin-top: 20px;">
+                                    <button class="btn" id="back-to-result">결과로 돌아가기</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="review-modal" class="modal" style="display:none; background-color: rgba(0,0,0,0.5); justify-content:center; align-items:center;">
+                        <div style="background-color: white; padding: 30px; border-radius: 12px; max-width: 600px; width: 90%; position:relative;">
+                            <span class="close-btn" style="position:absolute; top:10px; right:15px; font-size:24px; cursor:pointer;">&times;</span>
+                            <h3 id="modal-title"></h3>
+                            <ul id="modal-list" style="list-style:none; padding:0; max-height: 60vh; overflow-y:auto;"></ul>
+                        </div>
+                    </div>
+                `;
+                initializeNewWeaknessAnalyzer();
+            },
+            showToast(message, duration = 3000, type = '') {
+                const existingToast = document.querySelector('.toast-notification');
+                if (existingToast) existingToast.remove();
+
+                const toast = document.createElement('div');
+                toast.textContent = message;
+                toast.className = `toast-notification ${type}`;
+                document.body.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.classList.add('show');
+                }, 10);
+
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => {
+                       if(toast.parentElement) toast.parentElement.removeChild(toast);
+                    }, 300);
+                }, duration);
+            },
+            showLoading(text) { document.getElementById('loading-text').innerText = text; document.getElementById('loading-overlay').style.display = 'flex'; },
+            hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; },
+            
+            saveApiKey() {
+                const apiKeyInput = document.getElementById('apiKeyInput');
+                const apiKey = apiKeyInput.value.trim();
+                if (!apiKey) { this.showToast('API 키를 입력해주세요.', 3000, 'error'); return; }
+                localStorage.setItem('GEMINI_API_KEY', apiKey);
+                this.state.apiKey = apiKey;
+                this.showToast('API 키가 저장되었습니다.', 2000);
+                this.renderInitialSelection();
+            },
+            openSettings() { document.getElementById('settings-modal').classList.add('active'); const key = localStorage.getItem('GEMINI_API_KEY'); if(key) document.getElementById('settings-api-key').value = key; },
+            closeSettings() { document.getElementById('settings-modal').classList.remove('active'); },
+            saveApiKeyFromSettings() { const apiKey = document.getElementById('settings-api-key').value.trim(); if (!apiKey) { this.showToast('API 키를 입력해주세요.', 3000, 'error'); return; } localStorage.setItem('GEMINI_API_KEY', apiKey); this.state.apiKey = apiKey; this.showToast('API 키가 저장되었습니다.', 2000); },
+            resetAllData() { if (confirm('정말로 모든 학습 데이터를 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) { localStorage.clear(); location.reload(); } }
+        };
+
+        function initializeNewWeaknessAnalyzer() {
+            const quizData = {
+                "1": {
+                    "소인수분해": [
+                        { id: "1-1-1", question: "120에 자연수 a를 곱하여 어떤 자연수 b의 제곱이 되게 하려고 한다. a가 될 수 있는 수 중 두 번째로 작은 자연수를 구하시오.", answer: "120", difficulty: 2, analysis: "주어진 수 120을 소인수분해하면 120 = 12 × 10 = (2² × 3) × (2 × 5) = 2³ × 3¹ × 5¹ 입니다. 이 수에 a를 곱하여 어떤 수 b의 제곱이 되려면, 곱한 결과의 모든 소인수의 지수가 짝수여야 합니다. 현재 지수가 홀수인 소인수는 2, 3, 5이므로, a는 반드시 2 × 3 × 5 를 인수로 가져야 합니다. 따라서 a는 2 × 3 × 5 × k² (k는 자연수) 꼴이어야 합니다. \n- 가장 작은 a는 k=1일 때, 30 × 1² = 30 입니다. \n- 두 번째로 작은 a는 k=2일 때, 30 × 2² = 30 × 4 = 120 입니다.", checklist: [{ text: "주어진 수를 소인수분해하여 지수 형태로 나타낼 수 있는가?" }, { text: "어떤 수가 제곱수가 될 조건(소인수의 지수가 모두 짝수)을 이해하는가?" }, { text: "조건을 만족하는 a의 형태가 (보충해야 할 소인수) × (제곱수) 꼴임을 아는가?" }, { text: "문제에서 요구하는 '두 번째로 작은' 자연수의 의미를 파악하고 k=2를 대입했는가?" }] },
+                        { id: "1-1-2", question: "두 자연수 54와 A의 최대공약수는 18이고, 최소공배수는 162이다. 자연수 A의 값을 구하시오.", answer: "54", difficulty: 2, analysis: "두 자연수 A, B의 최대공약수를 G, 최소공배수를 L이라 할 때, A × B = G × L 이라는 공식이 성립합니다. 이 문제에서 두 자연수는 54와 A, 최대공약수는 18, 최소공배수는 162입니다. 공식에 대입하면 54 × A = 18 × 162 입니다. 양변을 54로 나누면 A = (18 × 162) / 54 입니다. 18/54 = 1/3 이므로, A = 162 / 3 = 54 입니다.", checklist: [{ text: "최대공약수와 최소공배수의 기본 개념을 이해하고 있는가?" }, { text: "'두 수의 곱 = 최대공약수 × 최소공배수' 공식을 알고 있는가?" }, { text: "공식을 이용하여 A에 대한 방정식을 세울 수 있는가?" }, { text: "방정식을 풀어 A의 값을 정확히 계산하였는가?" }] },
+                        { id: "1-1-3", question: "가로, 세로의 길이가 각각 120cm, 88cm인 직사각형 모양의 종이가 있다. 이 종이를 남는 부분 없이 잘라서 가능한 한 큰 정사각형 모양의 색종이를 여러 장 만들려고 한다. 만들어지는 색종이의 한 변의 길이와 총 개수를 차례대로 구하시오.", answer: "8cm, 165개", difficulty: 3, analysis: "만들어지는 정사각형의 한 변의 길이는 120과 88의 공약수여야 합니다. '가능한 한 큰' 정사각형을 만들어야 하므로, 한 변의 길이는 120과 88의 최대공약수(GCD)가 됩니다. \n120 = 2³ × 3 × 5, 88 = 2³ × 11 이므로, GCD(120, 88) = 2³ = 8 입니다. 따라서 정사각형의 한 변의 길이는 8cm 입니다. \n가로 방향으로는 120 ÷ 8 = 15장, 세로 방향으로는 88 ÷ 8 = 11장이 만들어집니다. \n총 개수는 15 × 11 = 165개 입니다.", checklist: [{ text: "문제의 상황이 두 수의 '최대공약수'를 구하는 것과 관련 있음을 파악했는가?" }, { text: "소인수분해를 이용하여 두 수의 최대공약수를 정확히 구했는가?" }, { text: "만들어지는 색종이의 총 개수를 구하기 위해 각 변을 최대공약수로 나누어 계산해야 함을 아는가?" }] },
+                        { id: "1-1-4", question: "세 자연수 4, 6, 8의 어느 것으로 나누어도 항상 3이 남는 세 자리 자연수 중에서 가장 작은 수를 구하시오.", answer: "123", difficulty: 4, analysis: "구하는 수를 x라 하면, x는 4, 6, 8로 나누었을 때 나머지가 3이므로 (x-3)은 4, 6, 8의 공배수입니다. 가장 작은 수를 찾기 위해 먼저 4, 6, 8의 최소공배수(LCM)를 구합니다. 4=2², 6=2×3, 8=2³ 이므로, LCM(4,6,8) = 2³ × 3 = 24 입니다. 따라서 (x-3)은 24의 배수, 즉 24, 48, 72, 96, 120, ... 입니다. 그러면 x는 27, 51, 75, 99, 123, ... 이 됩니다. 이 중에서 가장 작은 세 자리 자연수는 123입니다.", checklist: [{ text: "'~로 나누면 ~가 남는다'는 조건이 '공배수' 개념과 관련 있음을 파악했는가?" }, { text: "구하는 수를 x라 할 때, (x-3)이 4, 6, 8의 공배수임을 식으로 표현할 수 있는가?" }, { text: "세 수의 최소공배수를 정확히 구했는가?" }, { text: "최소공배수의 배수들을 나열하여 문제의 조건(세 자리 자연수, 가장 작은 수)에 맞는 답을 찾았는가?" }] },
+                        { id: "1-1-5", question: "톱니의 수가 각각 36개, 48개인 두 톱니바퀴 A, B가 서로 맞물려 회전하고 있다. 두 톱니바퀴가 회전하기 시작하여 처음으로 다시 같은 톱니에서 맞물릴 때까지, 톱니바퀴 A와 B는 각각 몇 바퀴 회전해야 하는지 구하시오.", answer: "A: 4바퀴, B: 3바퀴", difficulty: 3, analysis: "처음으로 다시 같은 톱니에서 맞물리는 것은 맞물린 톱니의 총 개수가 36과 48의 '최소공배수'일 때입니다. 36 = 2² × 3², 48 = 2⁴ × 3 이므로, LCM(36, 48) = 2⁴ × 3² = 16 × 9 = 144 입니다. 즉, 144개의 톱니가 맞물린 후에 처음으로 다시 같은 위치에서 만나게 됩니다. \n- 톱니바퀴 A의 회전 수: 144 ÷ 36 = 4바퀴 \n- 톱니바퀴 B의 회전 수: 144 ÷ 48 = 3바퀴", checklist: [{ text: "톱니바퀴 문제가 두 수의 '최소공배수'를 이용하는 문제임을 이해했는가?" }, { text: "소인수분해를 이용하여 두 톱니 수의 최소공배수를 정확히 구했는가?" }, { text: "각 톱니바퀴의 회전 수를 구하기 위해 최소공배수를 각자의 톱니 수로 나누어야 함을 아는가?" }] },
+                    ],
+                },
+                "2": { "유리수와 순환소수": [] }, "3": { "제곱근과 실수": [] }
+            };
+
+            let currentGrade, currentUnit;
+            let currentQuizQuestions = [];
+            let currentQuestionIndex = 0;
+            let userAnswers = [];
+
+            const container = document.getElementById('viewChecklist');
+            const screens = {
+                start: container.querySelector('#start-screen'),
+                quiz: container.querySelector('#quiz-screen'),
+                continuePrompt: container.querySelector('#mini-quiz-complete'),
+                results: container.querySelector('#results-screen'),
+                feedback: container.querySelector('#feedback-screen')
+            };
+
+            const gradeSelect = container.querySelector('#grade-select');
+            const unitSelect = container.querySelector('#unit-select');
+            const startQuizBtn = container.querySelector('#start-quiz-btn');
+            const quizTypeIndicator = container.querySelector('#quiz-type-indicator');
+            const progressFill = container.querySelector('#progress-fill');
+            const problemTitle = container.querySelector('#problem-title');
+            const problemContent = container.querySelector('#problem-content');
+            const answerForm = container.querySelector('#answer-form');
+            const answerInput = container.querySelector('#answer-input');
+            const submitAnswerBtn = container.querySelector('#submit-answer');
+            const dontKnowBtn = container.querySelector('#dont-know');
+            const quitQuizBtn = container.querySelector('#quit-quiz');
+            const checklistContainer = container.querySelector('#checklist-container');
+            const miniQuizComplete = container.querySelector('#mini-quiz-complete');
+            const continueMainQuizBtn = container.querySelector('#start-main-quiz');
+            const finishMiniQuizBtn = container.querySelector('#end-mini-quiz');
+            const prevBtn = container.querySelector('#prev-problem');
+            const nextBtn = container.querySelector('#next-problem');
+            const navigationButtons = container.querySelector('#navigation-buttons');
+            const resultSummary = container.querySelector('#result-summary');
+            const missedChecklistBtn = container.querySelector('#missed-checklist-btn');
+            const reviewProblemsBtn = container.querySelector('#review-problems-btn');
+            const restartBtn = container.querySelector('#restart-btn');
+            const feedbackContent = container.querySelector('#feedback-content');
+            const backToResultBtn = container.querySelector('#back-to-result');
+            const modal = container.querySelector('#review-modal');
+            const modalTitle = container.querySelector('#modal-title');
+            const modalList = container.querySelector('#modal-list');
+            const closeModalBtn = container.querySelector('.close-btn');
+
+            function switchScreen(screenName) {
+                Object.values(screens).forEach(screen => screen.classList.add('hidden'));
+                if (screens[screenName]) screens[screenName].classList.remove('hidden');
+            }
+
+            function onGradeChange() {
+                const selectedGrade = gradeSelect.value;
+                unitSelect.innerHTML = '<option value="">단원을 선택하세요</option>';
+                unitSelect.style.display = 'none';
+                startQuizBtn.style.display = 'none';
+
+                if (selectedGrade && quizData[selectedGrade]) {
+                    const units = Object.keys(quizData[selectedGrade]);
+                    units.forEach(unit => {
+                        if (quizData[selectedGrade][unit].length > 0) {
+                            const option = document.createElement('option');
+                            option.value = unit;
+                            option.textContent = unit;
+                            unitSelect.appendChild(option);
+                        }
+                    });
+                    unitSelect.style.display = 'block';
+                }
+            }
+
+            function onUnitChange() {
+                startQuizBtn.style.display = unitSelect.value === "" ? 'none' : 'inline-block';
+            }
+
+            function startQuiz(isMainQuiz = false) {
+                if (!isMainQuiz) {
+                    currentGrade = gradeSelect.value;
+                    currentUnit = unitSelect.value;
+                    if (!currentGrade || !currentUnit) return;
+                    const allQuestions = quizData[currentGrade][currentUnit];
+                    if (!allQuestions || allQuestions.length < 5) {
+                        alert('해당 단원의 문항이 충분하지 않습니다. (5문항 필요)');
+                        return;
+                    }
+                    currentQuizQuestions = allQuestions.slice(0, 5);
+                    userAnswers = Array(5).fill(null).map(() => ({
+                        userAnswer: '',
+                        isCorrect: null,
+                        checklist: []
+                    }));
+                }
+                switchScreen('quiz');
+                loadQuestion(isMainQuiz ? 2 : 0);
+            }
+
+            function loadQuestion(index) {
+                currentQuestionIndex = index;
+                const question = currentQuizQuestions[index];
+                problemTitle.textContent = `문제 ${index + 1}: ${question.id}`;
+                problemContent.innerHTML = question.question.replace(/\n/g, '<br>');
+                progressFill.style.width = `${((index + 1) / currentQuizQuestions.length) * 100}%`;
+                
+                answerInput.value = '';
+                answerForm.style.display = 'block';
+                checklistContainer.classList.add('hidden');
+                miniQuizComplete.classList.add('hidden');
+                navigationButtons.style.display = 'none';
+                
+                const userAnswerData = userAnswers[index];
+                if (userAnswerData.isCorrect !== null) {
+                    answerInput.value = userAnswerData.userAnswer;
+                    showAnalysis(userAnswerData.isCorrect, index);
+                }
+                
+                quizTypeIndicator.textContent = currentQuestionIndex < 2 ? `미니 퀴즈 (${currentQuestionIndex + 1}/2)` : `본 퀴즈 (${currentQuestionIndex-1}/3)`;
+            }
+
+            function submitAnswer(isDontKnow = false) {
+                const userAnswer = isDontKnow ? '모르겠어요' : answerInput.value.trim();
+                if (userAnswer === '' && !isDontKnow) {
+                    alert('답을 입력해주세요.');
+                    return;
+                }
+                const question = currentQuizQuestions[currentQuestionIndex];
+                const formattedUserAnswer = userAnswer.replace(/, /g, ',').replace(/\s/g, '').toLowerCase();
+                const formattedCorrectAnswer = question.answer.replace(/, /g, ',').replace(/\s/g, '').toLowerCase();
+                const isCorrect = !isDontKnow && (formattedUserAnswer === formattedCorrectAnswer);
+
+                userAnswers[currentQuestionIndex] = {
+                    ...userAnswers[currentQuestionIndex],
+                    userAnswer: userAnswer,
+                    isCorrect: isCorrect,
+                    question: question
+                };
+                showAnalysis(isCorrect, currentQuestionIndex);
+            }
+
+            function showAnalysis(isCorrect, index) {
+                const question = currentQuizQuestions[index];
+                checklistContainer.classList.remove('hidden');
+                
+                let checklistHTML = `<div class="checklist-item ${isCorrect ? 'correct' : 'incorrect'}"><strong>${isCorrect ? '✅ 정답입니다!' : '❌ 오답입니다.'} (정답: ${question.answer})</strong></div>`;
+                checklistHTML += `<p style="margin-top:15px; font-weight:bold;">이 문제를 풀기 위한 개념 체크리스트</p>`;
+
+                userAnswers[index].checklist = question.checklist.map(item => ({ text: item.text, checked: null }));
+                
+                checklistHTML += userAnswers[index].checklist.map((item, i) => `
+                    <div class="checklist-item unchecked" data-problem-idx="${index}" data-checklist-idx="${i}">
+                        <input type="checkbox" id="chk-${index}-${i}" onchange="window.handleChecklistChange(this, ${index}, ${i})">
+                        <label for="chk-${index}-${i}">${item.text}</label>
+                    </div>
+                `).join('');
+                checklistContainer.innerHTML = checklistHTML;
+                
+                answerForm.style.display = 'none';
+                navigationButtons.style.display = 'flex';
+                updateNavButtons();
+            }
+            
+            window.handleChecklistChange = (checkbox, problemIndex, checklistIndex) => {
+                userAnswers[problemIndex].checklist[checklistIndex].checked = checkbox.checked;
+                const itemDiv = checkbox.parentElement;
+                itemDiv.className = `checklist-item ${checkbox.checked ? 'checked' : 'unchecked'}`;
+            };
+
+            function updateNavButtons() {
+                prevBtn.disabled = currentQuestionIndex === 0;
+                nextBtn.textContent = currentQuestionIndex === currentQuizQuestions.length - 1 ? '결과 보기' : '다음 문제로';
+            }
+
+            function navigateQuestion(direction) {
+                const newIndex = currentQuestionIndex + direction;
+
+                if (direction > 0) { // '다음' 버튼
+                    if (currentQuestionIndex === 1) { // 미니 퀴즈 2문제 완료 시
+                        switchScreen('continuePrompt');
+                        return;
+                    }
+                    if (newIndex < currentQuizQuestions.length) {
+                        loadQuestion(newIndex);
+                    } else {
+                        showResults();
+                    }
+                } else { // '이전' 버튼
+                    if (newIndex >= 0) {
+                        loadQuestion(newIndex);
+                    }
+                }
+            }
+            
+            function showResults(quizLength = currentQuizQuestions.length) {
+                const resultsToShow = userAnswers.slice(0, quizLength);
+                switchScreen('results');
+
+                const totalProblems = resultsToShow.length;
+                const correctAnswers = resultsToShow.filter(answer => answer.isCorrect).length;
+                const score = totalProblems > 0 ? Math.round((correctAnswers / totalProblems) * 100) : 0;
+                
+                let summaryHTML = `<h3>📈 성적 요약</h3><p>총 문제수: ${totalProblems}문제 | 정답수: ${correctAnswers}문제 | 정답률: ${score}%</p>`;
+                summaryHTML += '<h3>📋 문제별 결과</h3>';
+                resultsToShow.forEach((answer, index) => {
+                    summaryHTML += `<div class="result-item ${answer.isCorrect ? 'correct' : 'incorrect'}">
+                        <span>문제 ${index + 1}</span>
+                        <span>${answer.isCorrect ? '✓ 정답' : '✗ 오답'}</span>
+                    </div>`;
+                });
+                resultSummary.innerHTML = summaryHTML;
+            }
+
+            function showMissedChecklists() {
+                switchScreen('feedback');
+                let feedbackHTML = '<h3>📚 복습이 필요한 체크리스트</h3>';
+                let hasMissedItems = false;
+                userAnswers.forEach((answer, index) => {
+                    if (answer.isCorrect === false && answer.checklist) {
+                         const unchecked = answer.checklist.filter(c => !c.checked);
+                         if (unchecked.length > 0) {
+                             hasMissedItems = true;
+                             feedbackHTML += `<div class="problem-container"><h4>문제 ${index+1}</h4><ul>${unchecked.map(item => `<li>${item.text}</li>`).join('')}</ul></div>`;
+                         }
+                    }
+                });
+                if (!hasMissedItems) {
+                    feedbackHTML += '<p>복습이 필요한 항목이 없습니다. 훌륭합니다!</p>';
+                }
+                feedbackContent.innerHTML = feedbackHTML;
+            }
+
+            function showAllProblems() {
+                switchScreen('feedback');
+                let feedbackHTML = '<h3>📝 문제 및 정답 모아보기</h3>';
+                userAnswers.forEach((answer, index) => {
+                    if(answer.question) {
+                        feedbackHTML += `<div class="problem-container">
+                            <div class="problem-title">문제 ${index + 1}</div>
+                            <div class="problem-content">${answer.question.question}</div>
+                            <p><strong>정답:</strong> ${answer.question.answer}</p>
+                            <p><strong>내 답안:</strong> ${answer.userAnswer} (${answer.isCorrect ? '정답' : '오답'})</p>
+                        </div>`;
+                    }
+                });
+                feedbackContent.innerHTML = feedbackHTML;
+            }
+            
+            function restart() {
+                switchScreen('start');
+                gradeSelect.value = '';
+                unitSelect.style.display = 'none';
+                startQuizBtn.style.display = 'none';
+            }
+
+            gradeSelect.addEventListener('change', onGradeChange);
+            unitSelect.addEventListener('change', onUnitChange);
+            startQuizBtn.addEventListener('click', () => startQuiz(false));
+            answerForm.addEventListener('submit', (e) => { e.preventDefault(); submitAnswer(); });
+            dontKnowBtn.addEventListener('click', () => submitAnswer(true));
+            quitQuizBtn.addEventListener('click', () => { if(confirm('퀴즈를 종료하고 결과 화면으로 이동하시겠습니까?')) showResults(currentQuestionIndex + 1); });
+            prevBtn.addEventListener('click', () => navigateQuestion(-1));
+            nextBtn.addEventListener('click', () => navigateQuestion(1));
+            continueMainQuizBtn.addEventListener('click', () => startQuiz(true));
+            finishMiniQuizBtn.addEventListener('click', () => showResults(2));
+            missedChecklistBtn.addEventListener('click', showMissedChecklists);
+            reviewProblemsBtn.addEventListener('click', showAllProblems);
+            restartBtn.addEventListener('click', restart);
+            backToResultBtn.addEventListener('click', () => switchScreen('results'));
+        }
+
+        function initializeWeaknessAnalyzerLogic() {
+            // 이 함수의 내용은 initializeNewWeaknessAnalyzer로 대체되었습니다.
+            // 기존 로직을 비파괴적으로 보존하기 위해 비워둡니다.
+        }
+
+
+        document.addEventListener('DOMContentLoaded', () => app.init());
+
+        (function () {
+          function bindGoDashboard() {
+            var btn = document.getElementById('goDashboardBtn');
+            if (!btn || btn.__bound) return;
+            btn.__bound = true;
+            btn.addEventListener('click', function (e) {
+              e.preventDefault();
+              if (typeof app !== 'undefined' && typeof app.hideLoading === 'function') {
+                app.hideLoading();
+              }
+              try {
+                document.body.classList.remove('scroll-locked');
+              } catch (_) {}
+              location.hash = 'dashboard';
+            });
+          }
+          document.addEventListener('DOMContentLoaded', bindGoDashboard);
+          var mo = new MutationObserver(bindGoDashboard);
+          mo.observe(document.body, { childList: true, subtree: true });
+        })();
+    </script>
+    <!-- [원본 JS 통합 끝] -->
+
+    <!-- 
+    === getRandomProblem 함수 사용 예시 ===
+    
+    // 기존 방식 (변경하지 않음)
+    // const problem = questionBank.grade1['소인수 분해'][0];
+    
+    // 새로운 랜덤 선택 방식 (questionBank 사용)
+    const randomProblem = getRandomProblem("중1-소인수분해");
+    if (randomProblem) {
+        console.log("선택된 문제:", randomProblem.id);
+        console.log("이미지 경로:", randomProblem.image);
+        console.log("정답:", randomProblem.answer);
+        console.log("문제 유형:", randomProblem.type);
+        console.log("문제 해설:", randomProblem.insight);
+    }
+    
+    // 다른 단원 예시
+    const functionProblem = getRandomProblem("중2-함수");
+    const triangleProblem = getRandomProblem("중3-삼각비");
+    
+    // 사용 가능한 단원들:
+    // 중1-소인수분해, 중1-문자와식, 중1-좌표평면과그래프, 중1-기본도형, 중1-평면도형, 중1-입체도형, 중1-통계
+    // 중2-수와식, 중2-연립부등식과일차방정식, 중2-함수, 중2-도형의성질, 중2-도형의닮음, 중2-확률
+    // 중3-실수와그연산, 중3-이차방정식, 중3-이차함수, 중3-삼각비, 중3-통계, 중3-원의성질
+    
+    === 사용법 끝 ===
+    -->
+
+    <!-- [추가 오버라이드 JS] -->
+    <script>
+      (function () {
+        function applyOverrides() {
+          try {
+            // 1) "AI-Math" 박스 숨기기
+            const logoElement = document.querySelector('.sidebar .logo');
+            if (logoElement && !logoElement.classList.contains('hidden-ai-math')) {
+              if (/AI-Math/i.test(logoElement.textContent || '')) {
+                logoElement.classList.add('hidden-ai-math');
+              }
+            }
+
+            // [요구사항 3] 기능 선택 목록 바로 위에 "AI-MATH" 텍스트 추가
+            if (!document.getElementById('ai-math-sidebar-label')) {
+              const nav = document.getElementById('main-nav');
+              if (nav) {
+                  const label = document.createElement('div');
+                  label.id = 'ai-math-sidebar-label';
+                  label.textContent = 'AI-MATH';
+                  label.style.color = '#00A3FF';
+                  label.style.fontWeight = '700';
+                  label.style.fontSize = '18px';
+                  label.style.padding = '0 20px 15px 20px';
+                  nav.parentNode.insertBefore(label, nav);
+              }
+            }
+      
+            // 3) 메인 대시보드 섹션 순서 재배치
+            const dashboardContainer = document.querySelector('#dashboard .dashboard-info-row');
+            if (dashboardContainer && !dashboardContainer.querySelector('.order-1')) {
+              const sections = Array.from(dashboardContainer.querySelectorAll('.dashboard-info-card'));
+      
+              const findSectionByTitle = (keyword) => sections.find(sec => {
+                const title = sec.querySelector('h3');
+                return title && (title.textContent || '').replace(/\s+/g, '').includes(keyword);
+              });
+      
+              const studentInfoSection = findSectionByTitle('학생기본정보');
+              const recommendationSection = findSectionByTitle('오늘의추천학습');
+              const weaknessSection = findSectionByTitle('취약유형정복하기');
+      
+              if (studentInfoSection) {
+                studentInfoSection.classList.add('order-1');
+                // [요구사항 2] 학생 기본정보 박스 높이 1/2 적용
+                studentInfoSection.classList.add('student-info-card-half-height');
+              }
+              if (recommendationSection) recommendationSection.classList.add('order-2');
+              if (weaknessSection) weaknessSection.classList.add('order-3');
+            }
+          } catch (e) {
+            // 원본 UI 안정성을 위해 오류가 발생해도 아무것도 하지 않음
+          }
+        }
+      
+        // MutationObserver를 사용하여 동적 콘텐츠 렌더링에 대응
+        const observer = new MutationObserver(() => {
+          applyOverrides();
+        });
+      
+        const targetNode = document.body;
+        if (targetNode) {
+          observer.observe(targetNode, { childList: true, subtree: true });
+        }
+      
+        // 페이지 초기 로드 시 실행
+        document.addEventListener('DOMContentLoaded', applyOverrides);
+      })();
+    </script>
+</body>
+</html>
